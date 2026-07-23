@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hydrogen Orbitals</title>
+<style>
+  :root {
+    --bg: #07090f;
+    --panel: rgba(16, 20, 32, 0.88);
+    --border: rgba(120, 140, 190, 0.18);
+    --text: #dde3f0;
+    --muted: #8b94ab;
+    --accent: #6ea8ff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: "SF Pro Text", -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #glcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #glcanvas.dragging { cursor: grabbing; }
+
+  #panel {
+    position: absolute; top: 16px; left: 16px; width: 300px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    max-height: calc(100vh - 32px); overflow-y: auto;
+  }
+  #panel h1 { font-size: 17px; font-weight: 650; letter-spacing: 0.2px; margin-bottom: 2px; }
+  #panel .sub { font-size: 11.5px; color: var(--muted); margin-bottom: 14px; }
+
+  .qrow { display: flex; gap: 8px; margin-bottom: 10px; }
+  .qbox { flex: 1; }
+  .qbox label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .qbox label i { font-style: italic; font-family: Georgia, serif; color: var(--text); }
+  select {
+    width: 100%; padding: 7px 8px; border-radius: 8px; font-size: 14px;
+    background: rgba(255,255,255,0.06); color: var(--text);
+    border: 1px solid var(--border); outline: none; cursor: pointer;
+  }
+  select:focus { border-color: var(--accent); }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+  .presets button {
+    padding: 5px 10px; font-size: 12px; border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .presets button:hover { background: rgba(110,168,255,0.16); border-color: var(--accent); }
+  .presets button.active { background: rgba(110,168,255,0.26); border-color: var(--accent); }
+
+  .ctl { margin-bottom: 12px; }
+  .ctl .lbl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+  .ctl .lbl span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+
+  .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+  .seg button {
+    flex: 1; padding: 7px 0; font-size: 12px; background: transparent; color: var(--muted);
+    border: none; cursor: pointer; transition: background 0.15s, color 0.15s;
+  }
+  .seg button.active { background: rgba(110,168,255,0.22); color: var(--text); }
+
+  .toggles { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
+  .toggles label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; }
+  .toggles input { accent-color: var(--accent); }
+
+  #info {
+    border-top: 1px solid var(--border); padding-top: 12px; font-size: 12px; line-height: 1.75; color: var(--muted);
+  }
+  #info b { color: var(--text); font-weight: 600; }
+  #orb-label { font-size: 22px; font-weight: 700; color: var(--text); font-family: Georgia, serif; }
+  #orb-label sub, #orb-label sup { font-size: 60%; }
+
+  #legend {
+    position: absolute; right: 16px; bottom: 16px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+    font-size: 11.5px; color: var(--muted); backdrop-filter: blur(14px);
+  }
+  #legend .bar { width: 160px; height: 10px; border-radius: 5px; margin: 6px 0 3px; }
+  #legend .ends { display: flex; justify-content: space-between; font-size: 10.5px; }
+
+  #hint {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    font-size: 11.5px; color: rgba(180,190,215,0.55); pointer-events: none; white-space: nowrap;
+  }
+  @media (max-width: 640px) {
+    #panel { width: calc(100vw - 24px); left: 12px; top: 12px; max-height: 52vh; }
+    #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="glcanvas"></canvas>
+
+<div id="panel">
+  <h1>Hydrogen Atom Orbitals</h1>
+  <div class="sub">Monte-Carlo point cloud of |&psi;<sub>n&#8467;m</sub>|&sup2; &mdash; exact solutions of the Schr&ouml;dinger equation</div>
+
+  <div class="presets" id="presets"></div>
+
+  <div class="qrow">
+    <div class="qbox"><label><i>n</i> &mdash; principal</label><select id="sel-n"></select></div>
+    <div class="qbox"><label><i>&#8467;</i> &mdash; azimuthal</label><select id="sel-l"></select></div>
+    <div class="qbox"><label><i>m</i> &mdash; magnetic</label><select id="sel-m"></select></div>
+  </div>
+
+  <div class="seg" id="mode-seg">
+    <button data-mode="complex" class="active" title="Complex eigenstate; hue shows the phase e^(im&phi;)">Complex &psi;</button>
+    <button data-mode="real" title="Real combinations (px, dxy, ...); color shows sign of &psi;">Real orbital</button>
+  </div>
+
+  <div class="ctl">
+    <div class="lbl"><span>Points</span><span id="val-pts">60k</span></div>
+    <input type="range" id="rng-pts" min="10000" max="200000" step="5000" value="60000">
+  </div>
+  <div class="ctl">
+    <div class="lbl"><span>Point size</span><span id="val-size">1.0</span></div>
+    <input type="range" id="rng-size" min="0.4" max="3" step="0.1" value="1">
+  </div>
+  <div class="ctl">
+    <div class="lbl"><span>Brightness</span><span id="val-bright">1.0</span></div>
+    <input type="range" id="rng-bright" min="0.2" max="3" step="0.1" value="1">
+  </div>
+
+  <div class="toggles">
+    <label><input type="checkbox" id="chk-slice"> Cross-section (cut y &gt; 0 half)</label>
+    <label><input type="checkbox" id="chk-spin" checked> Auto-rotate</label>
+    <label><input type="checkbox" id="chk-axes" checked> Show z-axis</label>
+  </div>
+
+  <div id="info">
+    <div id="orb-label"></div>
+    <div id="info-body"></div>
+  </div>
+</div>
+
+<div id="legend">
+  <div id="legend-title">Phase arg &psi;</div>
+  <div class="bar" id="legend-bar"></div>
+  <div class="ends"><span id="legend-l">-&pi;</span><span id="legend-r">+&pi;</span></div>
+</div>
+
+<div id="hint">drag to rotate &middot; scroll to zoom</div>
+
+<script>
+"use strict";
+/* ================================================================
+   Hydrogen wavefunctions  psi_nlm = R_nl(r) * Y_lm(theta, phi)
+   Sampled exactly via inverse-CDF on r and theta (density factorizes
+   for complex eigenstates); real orbitals add a phi rejection step.
+   Lengths in Bohr radii (a0 = 1).
+   ================================================================ */
+
+// ---------- math: factorial (log to avoid overflow), Laguerre, Legendre ----------
+const lnFactCache = [0, 0];
+function lnFact(k) {
+  for (let i = lnFactCache.length; i <= k; i++) lnFactCache.push(lnFactCache[i - 1] + Math.log(i));
+  return lnFactCache[k];
+}
+
+// Generalized Laguerre L_k^alpha(x) via stable three-term recurrence
+function laguerre(k, alpha, x) {
+  if (k === 0) return 1;
+  let lm2 = 1, lm1 = 1 + alpha - x;
+  if (k === 1) return lm1;
+  for (let i = 2; i <= k; i++) {
+    const li = ((2 * i - 1 + alpha - x) * lm1 - (i - 1 + alpha) * lm2) / i;
+    lm2 = lm1; lm1 = li;
+  }
+  return lm1;
+}
+
+// Radial part R_nl(r), r in Bohr radii
+function makeRadial(n, l) {
+  const k = n - l - 1, alpha = 2 * l + 1;
+  // norm = sqrt( (2/n)^3 * (n-l-1)! / (2n * (n+l)!) )
+  const lnNorm = 0.5 * (3 * Math.log(2 / n) + lnFact(k) - Math.log(2 * n) - lnFact(n + l));
+  const norm = Math.exp(lnNorm);
+  return function (r) {
+    const rho = 2 * r / n;
+    return norm * Math.exp(-rho / 2) * Math.pow(rho, l) * laguerre(k, alpha, rho);
+  };
+}
+
+// Associated Legendre P_l^m(x), m >= 0, includes Condon–Shortley (-1)^m
+function assocLegendre(l, m, x) {
+  let pmm = 1;
+  if (m > 0) {
+    const somx2 = Math.sqrt(Math.max(0, (1 - x) * (1 + x)));
+    let f = 1;
+    for (let i = 1; i <= m; i++) { pmm *= -f * somx2; f += 2; }
+  }
+  if (l === m) return pmm;
+  let pmmp1 = x * (2 * m + 1) * pmm;
+  if (l === m + 1) return pmmp1;
+  let pll = 0;
+  for (let ll = m + 2; ll <= l; ll++) {
+    pll = ((2 * ll - 1) * x * pmmp1 - (ll + m - 1) * pmm) / (ll - m);
+    pmm = pmmp1; pmmp1 = pll;
+  }
+  return pll;
+}
+
+// Theta part of Y_lm: N_lm * P_l^|m|(cos theta); |Y|^2 = Theta^2 / (2 pi)
+function makeTheta(l, m) {
+  const am = Math.abs(m);
+  const lnN = 0.5 * (Math.log((2 * l + 1) / 2) + lnFact(l - am) - lnFact(l + am));
+  const N = Math.exp(lnN);
+  return function (cosT) { return N * assocLegendre(l, am, cosT); };
+}
+
+// ---------- inverse-CDF samplers ----------
+// Build a lookup: given u in [0,1) return x sampled from tabulated density
+function buildSampler(xs, dens) {
+  const n = xs.length;
+  const cdf = new Float64Array(n);
+  let acc = 0;
+  for (let i = 1; i < n; i++) {
+    acc += 0.5 * (dens[i] + dens[i - 1]) * (xs[i] - xs[i - 1]);
+    cdf[i] = acc;
+  }
+  for (let i = 0; i < n; i++) cdf[i] /= acc;
+  return function (u) {
+    // binary search
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (cdf[mid] < u) lo = mid; else hi = mid;
+    }
+    const span = cdf[hi] - cdf[lo];
+    const t = span > 0 ? (u - cdf[lo]) / span : 0.5;
+    return xs[lo] + t * (xs[hi] - xs[lo]);
+  };
+}
+
+// ---------- orbital construction ----------
+const REAL_NAMES = {
+  "0:0": "s",
+  "1:0": "p_z", "1:1": "p_x", "1:-1": "p_y",
+  "2:0": "d_{z^2}", "2:1": "d_{xz}", "2:-1": "d_{yz}", "2:2": "d_{x^2-y^2}", "2:-2": "d_{xy}",
+  "3:0": "f_{z^3}", "3:1": "f_{xz^2}", "3:-1": "f_{yz^2}", "3:2": "f_{z(x^2-y^2)}", "3:-2": "f_{xyz}",
+  "3:3": "f_{x(x^2-3y^2)}", "3:-3": "f_{y(3x^2-y^2)}"
+};
+const L_LETTERS = ["s", "p", "d", "f", "g", "h", "i"];
+
+function buildOrbital(n, l, m, mode, count) {
+  const R = makeRadial(n, l);
+  const Th = makeTheta(l, m);
+  const am = Math.abs(m);
+
+  // --- radial sampler: density r^2 R^2, domain padded well past the classical turning point
+  const rMax = n * (n + Math.sqrt(n * n - l * (l + 1) || 1)) + 12 * n;
+  const NR = 4096;
+  const rs = new Float64Array(NR), rd = new Float64Array(NR);
+  for (let i = 0; i < NR; i++) {
+    const r = rMax * (i / (NR - 1));
+    const v = R(r);
+    rs[i] = r; rd[i] = r * r * v * v;
+  }
+  const sampleR = buildSampler(rs, rd);
+
+  // --- theta sampler: density Theta(cosT)^2 * sinT
+  const NT = 2048;
+  const ts = new Float64Array(NT), td = new Float64Array(NT);
+  for (let i = 0; i < NT; i++) {
+    const th = Math.PI * (i / (NT - 1));
+    const v = Th(Math.cos(th));
+    ts[i] = th; td[i] = v * v * Math.sin(th);
+  }
+  const sampleT = buildSampler(ts, td);
+
+  // --- generate points ---
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  let maxR = 0;
+
+  for (let i = 0; i < count; i++) {
+    const r = sampleR(Math.random());
+    const th = sampleT(Math.random());
+    let phi, cr, cg, cb;
+
+    if (mode === "complex" || m === 0) {
+      // |psi|^2 independent of phi
+      phi = Math.random() * 2 * Math.PI;
+      if (m === 0 && mode === "real") {
+        // sign of R * Theta
+        const s = R(r) * Th(Math.cos(th)) >= 0;
+        [cr, cg, cb] = s ? POS_COL : NEG_COL;
+      } else {
+        // hue from phase m*phi (constant for m=0)
+        [cr, cg, cb] = phaseColor(m * phi);
+      }
+    } else {
+      // real orbital: phi density ∝ cos^2(m phi) or sin^2(m phi) — rejection sample
+      const useCos = m > 0;
+      let f;
+      do {
+        phi = Math.random() * 2 * Math.PI;
+        f = useCos ? Math.cos(am * phi) : Math.sin(am * phi);
+      } while (f * f < Math.random());
+      const s = R(r) * Th(Math.cos(th)) * f >= 0;
+      [cr, cg, cb] = s ? POS_COL : NEG_COL;
+    }
+
+    const sinT = Math.sin(th);
+    pos[3 * i]     = r * sinT * Math.cos(phi);
+    pos[3 * i + 1] = r * sinT * Math.sin(phi);
+    pos[3 * i + 2] = r * Math.cos(th);
+    col[3 * i] = cr; col[3 * i + 1] = cg; col[3 * i + 2] = cb;
+    if (r > maxR) maxR = r;
+  }
+
+  // scale: fit the 98th-percentile radius (robust against the exponential tail)
+  const rsSorted = [];
+  for (let i = 0; i < Math.min(count, 4000); i++) {
+    const j = (Math.random() * count) | 0;
+    rsSorted.push(Math.hypot(pos[3 * j], pos[3 * j + 1], pos[3 * j + 2]));
+  }
+  rsSorted.sort((a, b) => a - b);
+  const fitR = rsSorted[(rsSorted.length * 0.98) | 0] || maxR;
+
+  return { pos, col, fitR };
+}
+
+// phase -> color wheel (cyclic, perceptually even-ish)
+function phaseColor(phase) {
+  const h = ((phase % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI); // 0..1
+  return hsl2rgb(h, 0.85, 0.62);
+}
+function hsl2rgb(h, s, l) {
+  const f = (nn) => {
+    const k = (nn + h * 12) % 12;
+    return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [f(0), f(8), f(4)];
+}
+const POS_COL = hsl2rgb(0.58, 0.85, 0.62); // blue  (psi > 0)
+const NEG_COL = hsl2rgb(0.02, 0.85, 0.62); // red   (psi < 0)
+
+/* ================================================================
+   WebGL point-cloud renderer
+   ================================================================ */
+const canvas = document.getElementById("glcanvas");
+const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false });
+if (!gl) document.body.innerHTML = "<p style='padding:2em'>WebGL not supported.</p>";
+
+const VS = `
+attribute vec3 aPos;
+attribute vec3 aCol;
+uniform mat4 uMVP;
+uniform float uSize;
+uniform float uSlice;   // 1 = cut y>0
+varying vec3 vCol;
+varying float vKill;
+void main() {
+  vKill = (uSlice > 0.5 && aPos.y > 0.0) ? 1.0 : 0.0;
+  gl_Position = uMVP * vec4(aPos, 1.0);
+  float w = max(gl_Position.w, 0.1);
+  gl_PointSize = clamp(uSize * 90.0 / w, 1.0, 14.0);
+  vCol = aCol;
+}`;
+const FS = `
+precision mediump float;
+varying vec3 vCol;
+varying float vKill;
+uniform float uBright;
+void main() {
+  if (vKill > 0.5) discard;
+  vec2 d = gl_PointCoord - vec2(0.5);
+  float r2 = dot(d, d);
+  if (r2 > 0.25) discard;
+  float fall = exp(-r2 * 9.0);
+  gl_FragColor = vec4(vCol * uBright * fall * 0.3, 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const locPos = gl.getAttribLocation(prog, "aPos");
+const locCol = gl.getAttribLocation(prog, "aCol");
+const locMVP = gl.getUniformLocation(prog, "uMVP");
+const locSize = gl.getUniformLocation(prog, "uSize");
+const locSlice = gl.getUniformLocation(prog, "uSlice");
+const locBright = gl.getUniformLocation(prog, "uBright");
+
+const bufPos = gl.createBuffer();
+const bufCol = gl.createBuffer();
+gl.enableVertexAttribArray(locPos);
+gl.enableVertexAttribArray(locCol);
+
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.ONE, gl.ONE);   // additive
+
+// axis line (z-axis) drawn with same shader as 2 fat points per segment — simpler: separate tiny program not needed; draw as GL_LINES with its own buffers via a second minimal program
+const axisProg = gl.createProgram();
+gl.attachShader(axisProg, compile(gl.VERTEX_SHADER,
+  "attribute vec3 aPos; uniform mat4 uMVP; void main(){ gl_Position = uMVP * vec4(aPos,1.0); }"));
+gl.attachShader(axisProg, compile(gl.FRAGMENT_SHADER,
+  "precision mediump float; void main(){ gl_FragColor = vec4(0.45,0.52,0.7,0.35); }"));
+gl.linkProgram(axisProg);
+const axisMVP = gl.getUniformLocation(axisProg, "uMVP");
+const axisPosLoc = gl.getAttribLocation(axisProg, "aPos");
+const axisBuf = gl.createBuffer();
+
+// ---------- matrices ----------
+function mat4Mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let s = 0;
+    for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+    o[c * 4 + r] = s;
+  }
+  return o;
+}
+function perspective(fovy, asp, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+function rotXY(rx, ry) {
+  const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
+  // R = Rx * Ry, column-major
+  return new Float32Array([cy, sx * sy, -cx * sy, 0, 0, cx, sx, 0, sy, -sx * cy, cx * cy, 0, 0, 0, 0, 1]);
+}
+function translateZ(m, z) { const o = new Float32Array(m); o[14] += z; return o; }
+function scaleM(s) { return new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]); }
+
+// ---------- state ----------
+const state = {
+  n: 3, l: 2, m: 1, mode: "complex",
+  points: 60000, size: 1, bright: 1,
+  slice: false, spin: true, axes: true,
+  rotX: -1.1, rotY: 0.4, dist: 3.2, fitR: 20,
+  count: 0
+};
+
+function regen() {
+  const { pos, col, fitR } = buildOrbital(state.n, state.l, state.m, state.mode, state.points);
+  state.fitR = fitR;
+  state.count = state.points;
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
+  gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufCol);
+  gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
+  // z-axis segment sized to the cloud
+  gl.bindBuffer(gl.ARRAY_BUFFER, axisBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, -fitR * 1.15, 0, 0, fitR * 1.15]), gl.STATIC_DRAW);
+  updateInfo();
+}
+
+// ---------- render loop ----------
+let lastT = 0;
+function frame(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000 || 0);
+  lastT = t;
+  if (state.spin && !drag.active) state.rotY += dt * 0.25;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth * dpr, h = canvas.clientHeight * dpr;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0.027, 0.035, 0.059, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+
+  const proj = perspective(0.9, w / h, 0.05, 100);
+  const sc = 1 / (state.fitR || 1);
+  const model = mat4Mul(rotXY(state.rotX, state.rotY), scaleM(sc));
+  const view = translateZ(model, -state.dist);
+  const mvp = mat4Mul(proj, view);
+
+  if (state.axes) {
+    gl.useProgram(axisProg);
+    gl.uniformMatrix4fv(axisMVP, false, mvp);
+    gl.bindBuffer(gl.ARRAY_BUFFER, axisBuf);
+    gl.enableVertexAttribArray(axisPosLoc);
+    gl.vertexAttribPointer(axisPosLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.LINES, 0, 2);
+  }
+
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(locMVP, false, mvp);
+  gl.uniform1f(locSize, state.size);
+  gl.uniform1f(locSlice, state.slice ? 1 : 0);
+  gl.uniform1f(locBright, state.bright);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
+  gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufCol);
+  gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.POINTS, 0, state.count);
+
+  requestAnimationFrame(frame);
+}
+
+// ---------- interaction ----------
+const drag = { active: false, x: 0, y: 0 };
+canvas.addEventListener("pointerdown", (e) => {
+  drag.active = true; drag.x = e.clientX; drag.y = e.clientY;
+  canvas.classList.add("dragging"); canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag.active) return;
+  state.rotY += (e.clientX - drag.x) * 0.006;
+  state.rotX += (e.clientY - drag.y) * 0.006;
+  state.rotX = Math.max(-Math.PI, Math.min(Math.PI, state.rotX));
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+canvas.addEventListener("pointerup", () => { drag.active = false; canvas.classList.remove("dragging"); });
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  state.dist *= Math.exp(e.deltaY * 0.0012);
+  state.dist = Math.max(1.2, Math.min(12, state.dist));
+}, { passive: false });
+
+/* ================================================================
+   UI wiring
+   ================================================================ */
+const selN = document.getElementById("sel-n");
+const selL = document.getElementById("sel-l");
+const selM = document.getElementById("sel-m");
+
+for (let n = 1; n <= 7; n++) selN.add(new Option(n, n));
+
+function fillL() {
+  const prev = state.l;
+  selL.innerHTML = "";
+  for (let l = 0; l < state.n; l++) selL.add(new Option(`${l}  (${L_LETTERS[l]})`, l));
+  state.l = Math.min(prev, state.n - 1);
+  selL.value = state.l;
+}
+function fillM() {
+  const prev = state.m;
+  selM.innerHTML = "";
+  for (let m = -state.l; m <= state.l; m++) selM.add(new Option((m > 0 ? "+" : "") + m, m));
+  state.m = Math.abs(prev) <= state.l ? prev : 0;
+  selM.value = state.m;
+}
+selN.addEventListener("change", () => { state.n = +selN.value; fillL(); fillM(); clearPresetHi(); regen(); });
+selL.addEventListener("change", () => { state.l = +selL.value; fillM(); clearPresetHi(); regen(); });
+selM.addEventListener("change", () => { state.m = +selM.value; clearPresetHi(); regen(); });
+
+// presets
+const PRESETS = [
+  ["1s", 1, 0, 0, "complex"],
+  ["2p", 2, 1, 0, "real"],
+  ["3d", 3, 2, 1, "complex"],
+  ["3d_z2", 3, 2, 0, "real"],
+  ["4f", 4, 3, 2, "complex"],
+  ["4d_xy", 4, 2, -2, "real"],
+  ["5f", 5, 3, 1, "complex"],
+  ["6h", 6, 5, 3, "complex"],
+];
+const presetWrap = document.getElementById("presets");
+PRESETS.forEach(([name, n, l, m, mode]) => {
+  const b = document.createElement("button");
+  b.textContent = name.replace("_z2", "z²").replace("_xy", "xy");
+  b.addEventListener("click", () => {
+    state.n = n; state.l = l; state.m = m; state.mode = mode;
+    selN.value = n; fillL(); selL.value = l; state.l = l; fillM(); selM.value = m; state.m = m;
+    document.querySelectorAll("#mode-seg button").forEach(bb => bb.classList.toggle("active", bb.dataset.mode === mode));
+    clearPresetHi(); b.classList.add("active");
+    regen();
+  });
+  presetWrap.appendChild(b);
+});
+function clearPresetHi() { document.querySelectorAll("#presets button").forEach(b => b.classList.remove("active")); }
+
+// mode segment
+document.querySelectorAll("#mode-seg button").forEach(b => {
+  b.addEventListener("click", () => {
+    state.mode = b.dataset.mode;
+    document.querySelectorAll("#mode-seg button").forEach(bb => bb.classList.toggle("active", bb === b));
+    clearPresetHi(); regen();
+  });
+});
+
+// sliders / toggles
+const bind = (id, valId, key, fmt, needRegen) => {
+  const el = document.getElementById(id), val = document.getElementById(valId);
+  el.addEventListener("input", () => {
+    state[key] = +el.value;
+    val.textContent = fmt(+el.value);
+    if (needRegen) debounceRegen();
+  });
+};
+bind("rng-pts", "val-pts", "points", v => (v / 1000) + "k", true);
+bind("rng-size", "val-size", "size", v => v.toFixed(1), false);
+bind("rng-bright", "val-bright", "bright", v => v.toFixed(1), false);
+
+let regenTimer = null;
+function debounceRegen() { clearTimeout(regenTimer); regenTimer = setTimeout(regen, 200); }
+
+document.getElementById("chk-slice").addEventListener("change", e => state.slice = e.target.checked);
+document.getElementById("chk-spin").addEventListener("change", e => state.spin = e.target.checked);
+document.getElementById("chk-axes").addEventListener("change", e => state.axes = e.target.checked);
+
+// info panel + legend
+function updateInfo() {
+  const { n, l, m, mode } = state;
+  const E = -13.605693 / (n * n);
+  const letter = L_LETTERS[l] || `(ℓ=${l})`;
+  let label;
+  if (mode === "real" && REAL_NAMES[`${l}:${m}`]) {
+    const nm = REAL_NAMES[`${l}:${m}`]
+      .replace(/_\{(.+?)\}/, "<sub>$1</sub>").replace(/_(\w+)/, "<sub>$1</sub>")
+      .replace(/\^2/g, "²").replace(/\^3/g, "³");
+    label = `${n}${nm}`;
+  } else {
+    label = `${n}${letter} &nbsp;<span style="font-size:60%;color:var(--muted)">m = ${m > 0 ? "+" + m : m}</span>`;
+  }
+  document.getElementById("orb-label").innerHTML = label;
+
+  const radialNodes = n - l - 1;
+  const angularNodes = l;
+  document.getElementById("info-body").innerHTML =
+    `Energy <b>E<sub>${n}</sub> = ${E.toFixed(3)} eV</b><br>` +
+    `Radial nodes <b>${radialNodes}</b> &middot; Angular nodes <b>${angularNodes}</b><br>` +
+    `&lang;r&rang; = <b>${(0.5 * (3 * n * n - l * (l + 1))).toFixed(1)} a₀</b> (Bohr radii)<br>` +
+    `Degeneracy of level n: <b>${n * n}</b> states`;
+
+  // legend
+  const bar = document.getElementById("legend-bar");
+  if (mode === "complex" && m !== 0) {
+    document.getElementById("legend-title").textContent = "Phase arg ψ (hue cycles " + Math.abs(m) + "× around z)";
+    const stops = [];
+    for (let i = 0; i <= 12; i++) {
+      const [r, g, b] = phaseColor(-Math.PI + (2 * Math.PI * i) / 12);
+      stops.push(`rgb(${(r * 255) | 0},${(g * 255) | 0},${(b * 255) | 0}) ${(i / 12) * 100}%`);
+    }
+    bar.style.background = `linear-gradient(90deg, ${stops.join(",")})`;
+    document.getElementById("legend-l").textContent = "-π";
+    document.getElementById("legend-r").textContent = "+π";
+  } else {
+    document.getElementById("legend-title").textContent = "Sign of ψ";
+    const p = POS_COL.map(v => (v * 255) | 0), q = NEG_COL.map(v => (v * 255) | 0);
+    bar.style.background = `linear-gradient(90deg, rgb(${q}) 0 50%, rgb(${p}) 50% 100%)`;
+    document.getElementById("legend-l").textContent = "ψ < 0";
+    document.getElementById("legend-r").textContent = "ψ > 0";
+  }
+}
+
+// ---------- boot ----------
+fillL(); fillM();
+selN.value = state.n; selL.value = state.l; selM.value = state.m;
+regen();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
