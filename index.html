@@ -2,153 +2,174 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Hydrogen Orbitals</title>
 <style>
   :root {
-    --bg: #07090f;
-    --panel: rgba(16, 20, 32, 0.88);
-    --border: rgba(120, 140, 190, 0.18);
-    --text: #dde3f0;
-    --muted: #8b94ab;
-    --accent: #6ea8ff;
+    color-scheme: dark;
+    --bg: #05060a; --panel: rgba(13, 15, 23, 0.74); --line: rgba(200, 210, 240, 0.13);
+    --text: #eceff7; --muted: #a0a7ba; --accent: #6ea8ff; --accent2: #ff7a66;
+    --serif: Georgia, "Times New Roman", serif;
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { margin: 0; padding: 0; box-sizing: border-box; min-width: 0; }
   html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
-    font-family: "SF Pro Text", -apple-system, "Segoe UI", Roboto, sans-serif; }
-  #glcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+    font: 14px/1.5 "SF Pro Text", -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #glcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
   #glcanvas.dragging { cursor: grabbing; }
+  .ui { transition: opacity 0.35s; }
+  body.clean .ui { opacity: 0; pointer-events: none; visibility: hidden; }
 
-  #panel {
-    position: absolute; top: 16px; left: 16px; width: 300px;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-    padding: 18px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    max-height: calc(100vh - 32px); overflow-y: auto;
-  }
-  #panel h1 { font-size: 17px; font-weight: 650; letter-spacing: 0.2px; margin-bottom: 2px; }
-  #panel .sub { font-size: 11.5px; color: var(--muted); margin-bottom: 14px; }
+  /* what you are looking at */
+  #info { position: absolute; top: 26px; left: 28px; width: min(310px, 30vw); pointer-events: none; }
+  #info h1 { font: 400 46px/1.08 var(--serif); }
+  #info h1 sub, #info h1 sup { font-size: 48%; line-height: 0; }
+  #info h1 small { font-size: 46%; color: var(--muted); white-space: nowrap; }
+  #recipe { font: italic 16px/1.5 var(--serif); color: var(--accent); margin-top: 8px; }
+  #recipe sub, #recipe sup { font-size: 70%; line-height: 0; }
+  #about { margin-top: 10px; color: #c9cedb; }
+  #facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin-top: 14px; font-size: 13px; }
+  #facts dt { color: var(--muted); }
+  #facts dd { font-variant-numeric: tabular-nums; }
+  #legend { margin-top: 18px; width: 200px; font-size: 13px; color: var(--muted); }
+  #legend .bar { height: 8px; border-radius: 4px; margin: 5px 0 4px; }
+  #legend .ends { display: flex; justify-content: space-between; }
 
+  /* controls */
+  #panel { position: absolute; top: 20px; right: 20px; width: 270px; max-height: calc(100% - 160px); overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); scrollbar-width: thin; }
+  #panel h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  #panel section + section { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
   .qrow { display: flex; gap: 8px; margin-bottom: 10px; }
-  .qbox { flex: 1; }
-  .qbox label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-  .qbox label i { font-style: italic; font-family: Georgia, serif; color: var(--text); }
-  select {
-    width: 100%; padding: 7px 8px; border-radius: 8px; font-size: 14px;
-    background: rgba(255,255,255,0.06); color: var(--text);
-    border: 1px solid var(--border); outline: none; cursor: pointer;
-  }
-  select:focus { border-color: var(--accent); }
+  .qrow label { flex: 1; font-size: 13px; color: var(--muted); }
+  .qrow i { font-family: var(--serif); color: var(--text); font-size: 15px; }
+  select { width: 100%; height: 36px; padding: 0 6px; margin-top: 3px; border-radius: 8px; background: #1b1e2a; border: 1px solid var(--line); cursor: pointer; }
+  .seg { display: flex; background: rgba(255,255,255,0.05); border-radius: 9px; padding: 3px; }
+  .seg button { flex: 1; min-height: 32px; font-size: 13px; background: none; color: var(--muted); border: 0; border-radius: 7px; cursor: pointer; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed=true] { background: rgba(255,255,255,0.14); color: var(--text); }
+  .ctl { display: grid; grid-template-columns: 78px 1fr 38px; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--muted); }
+  .ctl output { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .chk { display: flex; align-items: center; gap: 9px; min-height: 30px; font-size: 13px; cursor: pointer; }
+  .chk input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .chk:has(:disabled) { opacity: 0.4; cursor: default; }
+  #palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  #palettes button { background: none; border: 0; font-size: 13px; color: var(--muted); cursor: pointer; border-radius: 8px; padding: 2px; }
+  #palettes span { display: block; height: 24px; border-radius: 6px; margin-bottom: 3px; border: 2px solid transparent; background-clip: padding-box; }
+  #palettes [aria-pressed=true] { color: var(--text); }
+  #palettes [aria-pressed=true] span { box-shadow: 0 0 0 2px var(--text); }
 
-  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
-  .presets button {
-    padding: 5px 10px; font-size: 12px; border-radius: 999px; cursor: pointer;
-    background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border);
-    transition: background 0.15s, border-color 0.15s;
-  }
-  .presets button:hover { background: rgba(110,168,255,0.16); border-color: var(--accent); }
-  .presets button.active { background: rgba(110,168,255,0.26); border-color: var(--accent); }
+  /* playback */
+  #transport { position: absolute; bottom: 150px; left: 28px; display: flex; align-items: center; gap: 12px; }
+  #play { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); cursor: pointer; display: grid; place-items: center; }
+  #play svg { width: 16px; height: 16px; fill: currentColor; }
+  #clock { font-size: 20px; font-variant-numeric: tabular-nums; }
+  #clock small { font-size: 13px; color: var(--muted); display: block; }
 
-  .ctl { margin-bottom: 12px; }
-  .ctl .lbl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
-  .ctl .lbl span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; accent-color: var(--accent); }
+  /* gallery */
+  #strip { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 26px; overflow-x: auto; padding: 14px 28px calc(14px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(transparent, rgba(5,6,10,0.85) 40%); scrollbar-width: thin; scrollbar-color: #333a4d transparent; }
+  #strip section { flex: none; }
+  #strip h2 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 5px; }
+  #strip div { display: flex; gap: 6px; }
+  #strip button { width: 78px; background: none; border: 0; cursor: pointer; font-size: 13px; line-height: 1.2; color: var(--muted); border-radius: 10px; }
+  #strip canvas { display: block; width: 78px; height: 64px; border-radius: 10px; background: #0b0d14; border: 1px solid var(--line); margin-bottom: 4px; }
+  #strip button:hover { color: var(--text); }
+  #strip button:hover canvas { border-color: rgba(220,228,255,0.45); }
+  #strip [aria-pressed=true] { color: var(--text); }
+  #strip [aria-pressed=true] canvas { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
-  .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
-  .seg button {
-    flex: 1; padding: 7px 0; font-size: 12px; background: transparent; color: var(--muted);
-    border: none; cursor: pointer; transition: background 0.15s, color 0.15s;
+  #toggle { display: none; }
+  @media (max-width: 860px) {
+    #info { top: 16px; left: 16px; width: calc(100% - 128px); }
+    #info h1 { font-size: 32px; }
+    #recipe { margin-top: 4px; }
+    #about { font-size: 13px; line-height: 1.4; margin-top: 4px; }
+    #facts { display: none; }
+    #legend { margin-top: 8px; width: 150px; }
+    #toggle { display: block; position: absolute; top: 14px; right: 14px; z-index: 2; height: 44px; padding: 0 14px; border-radius: 22px; background: #1b1e2a; border: 1px solid var(--line); cursor: pointer; }
+    #panel { display: none; top: 68px; right: 12px; background: rgba(13,15,23,0.94); max-height: calc(100% - 220px); }
+    #panel.open { display: block; z-index: 2; }
+    #strip { padding-left: 16px; }
+    #transport { left: 16px; bottom: 142px; }
   }
-  .seg button.active { background: rgba(110,168,255,0.22); color: var(--text); }
-
-  .toggles { display: flex; flex-direction: column; gap: 7px; margin-bottom: 12px; }
-  .toggles label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; }
-  .toggles input { accent-color: var(--accent); }
-
-  #info {
-    border-top: 1px solid var(--border); padding-top: 12px; font-size: 12px; line-height: 1.75; color: var(--muted);
-  }
-  #info b { color: var(--text); font-weight: 600; }
-  #orb-label { font-size: 22px; font-weight: 700; color: var(--text); font-family: Georgia, serif; }
-  #orb-label sub, #orb-label sup { font-size: 60%; }
-
-  #legend {
-    position: absolute; right: 16px; bottom: 16px; background: var(--panel);
-    border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
-    font-size: 11.5px; color: var(--muted); backdrop-filter: blur(14px);
-  }
-  #legend .bar { width: 160px; height: 10px; border-radius: 5px; margin: 6px 0 3px; }
-  #legend .ends { display: flex; justify-content: space-between; font-size: 10.5px; }
-
-  #hint {
-    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
-    font-size: 11.5px; color: rgba(180,190,215,0.55); pointer-events: none; white-space: nowrap;
-  }
-  @media (max-width: 640px) {
-    #panel { width: calc(100vw - 24px); left: 12px; top: 12px; max-height: 52vh; }
-    #hint { display: none; }
-  }
+  @media (max-height: 640px) and (min-width: 861px) { #facts { display: none; } }
 </style>
 </head>
 <body>
-<canvas id="glcanvas"></canvas>
+<canvas id="glcanvas" aria-label="Rotatable 3D electron probability cloud"></canvas>
 
-<div id="panel">
-  <h1>Hydrogen Atom Orbitals</h1>
-  <div class="sub">Monte-Carlo point cloud of |&psi;<sub>n&#8467;m</sub>|&sup2; &mdash; exact solutions of the Schr&ouml;dinger equation</div>
-
-  <div class="presets" id="presets"></div>
-
-  <div class="qrow">
-    <div class="qbox"><label><i>n</i> &mdash; principal</label><select id="sel-n"></select></div>
-    <div class="qbox"><label><i>&#8467;</i> &mdash; azimuthal</label><select id="sel-l"></select></div>
-    <div class="qbox"><label><i>m</i> &mdash; magnetic</label><select id="sel-m"></select></div>
-  </div>
-
-  <div class="seg" id="mode-seg">
-    <button data-mode="complex" class="active" title="Complex eigenstate; hue shows the phase e^(im&phi;)">Complex &psi;</button>
-    <button data-mode="real" title="Real combinations (px, dxy, ...); color shows sign of &psi;">Real orbital</button>
-  </div>
-
-  <div class="ctl">
-    <div class="lbl"><span>Points</span><span id="val-pts">60k</span></div>
-    <input type="range" id="rng-pts" min="10000" max="200000" step="5000" value="60000">
-  </div>
-  <div class="ctl">
-    <div class="lbl"><span>Point size</span><span id="val-size">1.0</span></div>
-    <input type="range" id="rng-size" min="0.4" max="3" step="0.1" value="1">
-  </div>
-  <div class="ctl">
-    <div class="lbl"><span>Brightness</span><span id="val-bright">1.0</span></div>
-    <input type="range" id="rng-bright" min="0.2" max="3" step="0.1" value="1">
-  </div>
-
-  <div class="toggles">
-    <label><input type="checkbox" id="chk-slice"> Cross-section (cut y &gt; 0 half)</label>
-    <label><input type="checkbox" id="chk-spin" checked> Auto-rotate</label>
-    <label><input type="checkbox" id="chk-axes" checked> Show z-axis</label>
-  </div>
-
-  <div id="info">
-    <div id="orb-label"></div>
-    <div id="info-body"></div>
+<div id="info" class="ui">
+  <h1 id="orb-label"></h1>
+  <div id="recipe"></div>
+  <p id="about"></p>
+  <dl id="facts"></dl>
+  <div id="legend">
+    <span id="legend-title"></span>
+    <div class="bar" id="legend-bar"></div>
+    <div class="ends"><span id="legend-l"></span><span id="legend-r"></span></div>
   </div>
 </div>
 
-<div id="legend">
-  <div id="legend-title">Phase arg &psi;</div>
-  <div class="bar" id="legend-bar"></div>
-  <div class="ends"><span id="legend-l">-&pi;</span><span id="legend-r">+&pi;</span></div>
+<button id="toggle" class="ui" aria-expanded="false" aria-controls="panel">Controls</button>
+<div id="panel" class="ui">
+  <section>
+    <h2>Build an orbital</h2>
+    <div class="qrow">
+      <label title="Principal quantum number"><i>n</i> size<select id="sel-n"></select></label>
+      <label title="Azimuthal quantum number"><i>&#8467;</i> shape<select id="sel-l"></select></label>
+      <label title="Magnetic quantum number"><i>m</i> tilt<select id="sel-m"></select></label>
+    </div>
+    <div class="seg" id="mode-seg">
+      <button data-v="complex" title="Lz eigenstate; colour shows the phase e^(im&phi;)">Complex &psi;</button>
+      <button data-v="real" title="Real combinations (px, dxy, ...); colour shows the sign of &psi;">Real orbital</button>
+    </div>
+  </section>
+  <section>
+    <h2>View</h2>
+    <div class="seg" id="cut-seg">
+      <button data-v="0">Whole</button>
+      <button data-v="1" title="Remove the half facing you">Cutaway</button>
+      <button data-v="2" title="Only a thin sheet through the centre">Slice</button>
+    </div>
+    <div style="margin-top:8px">
+      <label class="chk"><input type="checkbox" id="chk-spin" checked> Auto-rotate</label>
+      <label class="chk" title="Move points along the quantum probability current. Only complex orbitals with m &ne; 0 have one."><input type="checkbox" id="chk-flow" checked> Probability current</label>
+      <label class="chk"><input type="checkbox" id="chk-axes" checked> Nuclei and z-axis</label>
+    </div>
+  </section>
+  <section>
+    <h2>Look</h2>
+    <div id="palettes"></div>
+    <label class="ctl">Points<input type="range" id="rng-pts" min="20000" max="300000" step="10000" value="140000"><output></output></label>
+    <label class="ctl">Softness<input type="range" id="rng-size" min="0.4" max="3" step="0.1" value="1"><output></output></label>
+    <label class="ctl">Brightness<input type="range" id="rng-bright" min="0.2" max="3" step="0.1" value="1"><output></output></label>
+    <label class="ctl">Glow<input type="range" id="rng-glow" min="0" max="2" step="0.1" value="0.8"><output></output></label>
+    <label class="ctl">Speed<input type="range" id="rng-speed" min="0.1" max="3" step="0.1" value="1"><output></output></label>
+  </section>
+  <p style="margin-top:12px;font-size:13px;color:var(--muted)">Drag to rotate, scroll or pinch to zoom. &larr; &rarr; change cloud, space pauses, H hides everything but the cloud.</p>
 </div>
 
-<div id="hint">drag to rotate &middot; scroll to zoom</div>
+<div id="transport" class="ui">
+  <button id="play" aria-label="Pause time"></button>
+  <div id="clock"></div>
+</div>
+<nav id="strip" class="ui" aria-label="Cloud gallery"></nav>
 
 <script>
 "use strict";
 /* ================================================================
-   Hydrogen wavefunctions  psi_nlm = R_nl(r) * Y_lm(theta, phi)
-   Sampled exactly via inverse-CDF on r and theta (density factorizes
-   for complex eigenstates); real orbitals add a phi rejection step.
-   Lengths in Bohr radii (a0 = 1).
+   Every cloud is a sum of hydrogen-like wavefunctions
+       psi(x,t) = SUM_i  c_i psi_i(x) e^(-i E_i t),   psi_nlm = R_nl(r) Y_lm(theta, phi)
+   Points are drawn exactly from the mixture SUM |c_i|^2 |psi_i|^2 (inverse CDF
+   in r and theta). One energy: a rejection step makes the points follow
+   |psi|^2 exactly. Several energies: each point stores its component
+   amplitudes, and the vertex shader weights it by |psi(x,t)|^2 / mixture,
+   so the evolving density is exact at every instant with no resampling.
+   Atomic units: lengths in Bohr radii, energies in hartree.
    ================================================================ */
 
 // ---------- math: factorial (log to avoid overflow), Laguerre, Legendre ----------
@@ -233,7 +254,127 @@ function buildSampler(xs, dens) {
   };
 }
 
-// ---------- orbital construction ----------
+// ---------- tabulated basis functions ----------
+const TAU = 2 * Math.PI, NR = 4096, NT = 2048;
+const radialCache = new Map(), thetaCache = new Map();
+
+function radialTable(n, l) {
+  const key = n + ":" + l;
+  if (!radialCache.has(key)) {
+    const R = makeRadial(n, l);
+    // domain padded well past the classical turning point
+    const rMax = n * (n + Math.sqrt(n * n - l * (l + 1) || 1)) + 12 * n;
+    const xs = new Float64Array(NR), f = new Float64Array(NR), d = new Float64Array(NR);
+    for (let i = 0; i < NR; i++) {
+      xs[i] = rMax * i / (NR - 1); f[i] = R(xs[i]); d[i] = (xs[i] * f[i]) ** 2;
+    }
+    radialCache.set(key, { f, k: (NR - 1) / rMax, sample: buildSampler(xs, d) });
+  }
+  return radialCache.get(key);
+}
+function thetaTable(l, m) {
+  const key = l + ":" + Math.abs(m);
+  if (!thetaCache.has(key)) {
+    const T = makeTheta(l, m);
+    const xs = new Float64Array(NT), f = new Float64Array(NT), d = new Float64Array(NT);
+    for (let i = 0; i < NT; i++) {
+      xs[i] = Math.PI * i / (NT - 1); f[i] = T(Math.cos(xs[i])); d[i] = f[i] * f[i] * Math.sin(xs[i]);
+    }
+    thetaCache.set(key, { f, k: (NT - 1) / Math.PI, sample: buildSampler(xs, d) });
+  }
+  return thetaCache.get(key);
+}
+function lookup(f, u) {
+  const i = u | 0;
+  return i >= f.length - 1 ? (u > f.length - 1 ? 0 : f[f.length - 1]) : f[i] + (u - i) * (f[i + 1] - f[i]);
+}
+
+// ---------- terms: one basis function with its coefficient ----------
+const En = n => -0.5 / (n * n);
+// o: { re, im, at:[x,y,z], Z, E, real }
+function term(n, l, m, o = {}) {
+  return { n, l, m, re: 1, im: 0, at: [0, 0, 0], Z: 1, E: En(n), real: false, ...o };
+}
+const real = (n, l, m, re = 1, o = {}) => term(n, l, m, { re, real: true, ...o });
+
+const MAX_E = 8;   // distinct energies the shader can carry
+function buildCloud(terms, count) {
+  const energies = [...new Set(terms.map(t => t.E))];
+  const K = terms.length, nE = energies.length;
+  const T = terms.map(t => ({
+    ...t, R: radialTable(t.n, t.l), Th: thetaTable(t.l, t.m), am: Math.abs(t.m), e: energies.indexOf(t.E),
+    p: t.re * t.re + t.im * t.im,
+    // radial scaling, 1/sqrt(2 pi), and for real harmonics sqrt(2) with the Condon-Shortley sign removed
+    k: t.Z ** 1.5 / Math.sqrt(TAU) * (t.real && t.m ? Math.SQRT2 * (t.m & 1 ? -1 : 1) : 1)
+  }));
+  const pTot = T.reduce((s, t) => s + t.p, 0);
+  const pos = new Float32Array(count * 4), amp = new Float32Array(count * 2 * MAX_E);
+  const a = new Float64Array(2 * MAX_E);
+  const exact = nE === 1 && K > 1;
+
+  for (let i = 0; i < count;) {
+    // choose a component, then a point from it
+    let u = Math.random() * pTot, c = 0;
+    while (c < K - 1 && (u -= T[c].p) > 0) c++;
+    const s = T[c], r = s.R.sample(Math.random()) / s.Z, th = s.Th.sample(Math.random());
+    let phi, g;
+    do {
+      phi = Math.random() * TAU;
+      g = s.real && s.m ? (s.m > 0 ? Math.cos(s.am * phi) : Math.sin(s.am * phi)) : 1;
+    } while (g * g < Math.random());
+    const x = r * Math.sin(th) * Math.cos(phi) + s.at[0];
+    const y = r * Math.sin(th) * Math.sin(phi) + s.at[1];
+    const z = r * Math.cos(th) + s.at[2];
+
+    // evaluate every component there
+    a.fill(0);
+    let mix = 0;
+    for (const t of T) {
+      const dx = x - t.at[0], dy = y - t.at[1], dz = z - t.at[2];
+      const q = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9;
+      let v = t.k * lookup(t.R.f, q * t.Z * t.R.k) * lookup(t.Th.f, Math.acos(Math.max(-1, Math.min(1, dz / q))) * t.Th.k);
+      let cr = 1, ci = 0;
+      if (t.m) {
+        const p = t.m * Math.atan2(dy, dx);
+        if (t.real) v *= t.m > 0 ? Math.cos(p) : Math.sin(-p);
+        else { cr = Math.cos(p); ci = Math.sin(p); }
+      }
+      mix += v * v * t.p;
+      a[2 * t.e] += v * (cr * t.re - ci * t.im);
+      a[2 * t.e + 1] += v * (cr * t.im + ci * t.re);
+    }
+    if (!(mix > 0)) continue;
+    let inv = 1 / Math.sqrt(mix);
+    if (exact) {
+      // |psi|^2 / mixture never exceeds K (Cauchy-Schwarz)
+      const w = (a[0] * a[0] + a[1] * a[1]) / mix;
+      if (w < Math.random() * K) continue;
+      inv /= Math.sqrt(w);
+    }
+    pos[4 * i] = x; pos[4 * i + 1] = y; pos[4 * i + 2] = z; pos[4 * i + 3] = Math.random();
+    for (let j = 0; j < 2 * nE; j++) amp[2 * MAX_E * i + j] = a[j] * inv;
+    i++;
+  }
+
+  // fit the 98th-percentile radius (robust against the exponential tail)
+  const ns = Math.min(count, 6000), rs = new Float64Array(ns);
+  for (let i = 0; i < ns; i++) rs[i] = Math.hypot(pos[4 * i], pos[4 * i + 1], pos[4 * i + 2]);
+  const fitR = rs.sort()[(ns * 0.98) | 0];
+  for (let i = 0; i < count * 4; i++) if ((i & 3) !== 3) pos[i] /= fitR;
+
+  // auto-exposure: bright-end column density (fraction of points per unit area), side view
+  const G = 32, grid = new Float64Array(G * G);
+  for (let i = 0; i < ns; i++) {
+    const gx = ((pos[4 * i] / 2.4 + 0.5) * G) | 0, gz = ((pos[4 * i + 2] / 2.4 + 0.5) * G) | 0;
+    if (gx >= 0 && gx < G && gz >= 0 && gz < G) grid[gz * G + gx] += 1 / ns;
+  }
+  const lit = grid.filter(v => v > 0).sort();
+  const dens = lit[(lit.length * 0.93) | 0] / (2.4 / G) ** 2;
+  return { pos, amp, fitR, dens, energies, count };
+}
+
+// ---------- the gallery ----------
+const L_LETTERS = ["s", "p", "d", "f", "g", "h", "i", "k", "l", "m"];
 const REAL_NAMES = {
   "0:0": "s",
   "1:0": "p_z", "1:1": "p_x", "1:-1": "p_y",
@@ -241,416 +382,659 @@ const REAL_NAMES = {
   "3:0": "f_{z^3}", "3:1": "f_{xz^2}", "3:-1": "f_{yz^2}", "3:2": "f_{z(x^2-y^2)}", "3:-2": "f_{xyz}",
   "3:3": "f_{x(x^2-3y^2)}", "3:-3": "f_{y(3x^2-y^2)}"
 };
-const L_LETTERS = ["s", "p", "d", "f", "g", "h", "i"];
+const eigen = (id, short, n, l, m, mode) => ({ id, short, n, l, m, mode });
+const HALF = Math.SQRT1_2;
 
-function buildOrbital(n, l, m, mode, count) {
-  const R = makeRadial(n, l);
-  const Th = makeTheta(l, m);
-  const am = Math.abs(m);
-
-  // --- radial sampler: density r^2 R^2, domain padded well past the classical turning point
-  const rMax = n * (n + Math.sqrt(n * n - l * (l + 1) || 1)) + 12 * n;
-  const NR = 4096;
-  const rs = new Float64Array(NR), rd = new Float64Array(NR);
-  for (let i = 0; i < NR; i++) {
-    const r = rMax * (i / (NR - 1));
-    const v = R(r);
-    rs[i] = r; rd[i] = r * r * v * v;
-  }
-  const sampleR = buildSampler(rs, rd);
-
-  // --- theta sampler: density Theta(cosT)^2 * sinT
-  const NT = 2048;
-  const ts = new Float64Array(NT), td = new Float64Array(NT);
-  for (let i = 0; i < NT; i++) {
-    const th = Math.PI * (i / (NT - 1));
-    const v = Th(Math.cos(th));
-    ts[i] = th; td[i] = v * v * Math.sin(th);
-  }
-  const sampleT = buildSampler(ts, td);
-
-  // --- generate points ---
-  const pos = new Float32Array(count * 3);
-  const col = new Float32Array(count * 3);
-  let maxR = 0;
-
-  for (let i = 0; i < count; i++) {
-    const r = sampleR(Math.random());
-    const th = sampleT(Math.random());
-    let phi, cr, cg, cb;
-
-    if (mode === "complex" || m === 0) {
-      // |psi|^2 independent of phi
-      phi = Math.random() * 2 * Math.PI;
-      if (m === 0 && mode === "real") {
-        // sign of R * Theta
-        const s = R(r) * Th(Math.cos(th)) >= 0;
-        [cr, cg, cb] = s ? POS_COL : NEG_COL;
-      } else {
-        // hue from phase m*phi (constant for m=0)
-        [cr, cg, cb] = phaseColor(m * phi);
-      }
-    } else {
-      // real orbital: phi density ∝ cos^2(m phi) or sin^2(m phi) — rejection sample
-      const useCos = m > 0;
-      let f;
-      do {
-        phi = Math.random() * 2 * Math.PI;
-        f = useCos ? Math.cos(am * phi) : Math.sin(am * phi);
-      } while (f * f < Math.random());
-      const s = R(r) * Th(Math.cos(th)) * f >= 0;
-      [cr, cg, cb] = s ? POS_COL : NEG_COL;
-    }
-
-    const sinT = Math.sin(th);
-    pos[3 * i]     = r * sinT * Math.cos(phi);
-    pos[3 * i + 1] = r * sinT * Math.sin(phi);
-    pos[3 * i + 2] = r * Math.cos(th);
-    col[3 * i] = cr; col[3 * i + 1] = cg; col[3 * i + 2] = cb;
-    if (r > maxR) maxR = r;
-  }
-
-  // scale: fit the 98th-percentile radius (robust against the exponential tail)
-  const rsSorted = [];
-  for (let i = 0; i < Math.min(count, 4000); i++) {
-    const j = (Math.random() * count) | 0;
-    rsSorted.push(Math.hypot(pos[3 * j], pos[3 * j + 1], pos[3 * j + 2]));
-  }
-  rsSorted.sort((a, b) => a - b);
-  const fitR = rsSorted[(rsSorted.length * 0.98) | 0] || maxR;
-
-  return { pos, col, fitR };
+const STARK_AT = [0, 0, -84];   // put the centre of charge, <z> = 3n(n-1)/2, at the origin
+// Most stretched Stark state of level n: Clebsch-Gordan <j j; j -j | l 0>, j = (n-1)/2
+function starkTerms(n) {
+  return Array.from({ length: n }, (_, l) =>
+    real(n, l, 0, (l & 1 ? -1 : 1) * Math.sqrt(2 * l + 1) * Math.exp(lnFact(n - 1) - 0.5 * (lnFact(n - 1 - l) + lnFact(n + l))), { at: STARK_AT }));
 }
+// Circular orbits n = 11..18 with Gaussian weights
+const RYD = 14.5;
+const rydberg = () => Array.from({ length: 8 }, (_, i) => {
+  const n = 11 + i;
+  return term(n, n - 1, n - 1, { re: Math.exp(-((n - RYD) ** 2) / (4 * 1.7 ** 2)) * (n & 1 ? -1 : 1) });
+});
+// Protons 2 a0 apart; overlap S of their 1s orbitals
+const BOND = 2, OVER = Math.exp(-BOND) * (1 + BOND + BOND * BOND / 3);
+const h2 = (sign, E, w = 1) => [1, sign].map((c, i) =>
+  real(1, 0, 0, c * w / Math.sqrt(2 * (1 + sign * OVER)), { at: [0, 0, i ? -BOND / 2 : BOND / 2], E }));
+const E_G = -1.1026, E_U = -0.6675;
+// Six carbon 2p_z orbitals (Slater charge 3.25) on the benzene ring, Bloch phase 2 pi k / 6 per atom
+const RING = Array.from({ length: 6 }, (_, j) => [2.63 * Math.cos(j * TAU / 6), 2.63 * Math.sin(j * TAU / 6), 0]);
+const benzene = k => RING.map((at, j) => term(2, 1, 0, { at, Z: 3.25, E: -0.34, re: Math.cos(k * j * TAU / 6), im: Math.sin(k * j * TAU / 6) }));
+const PAIR = [[0, 0, BOND / 2], [0, 0, -BOND / 2]];
 
-// phase -> color wheel (cyclic, perceptually even-ish)
-function phaseColor(phase) {
-  const h = ((phase % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / (2 * Math.PI); // 0..1
-  return hsl2rgb(h, 0.85, 0.62);
+// period: atomic units shown in `secs` seconds; still: standing wave, no visible time evolution
+const GALLERY = [
+  ["Orbitals", [
+    eigen("1s", "1s", 1, 0, 0, "real"),
+    eigen("2pz", "2p", 2, 1, 0, "real"),
+    eigen("3d1", "3d", 3, 2, 1, "complex"),
+    eigen("3dz2", "3d z²", 3, 2, 0, "real"),
+    eigen("4dxy", "4d xy", 4, 2, -2, "real"),
+    eigen("4f2", "4f", 4, 3, 2, "complex"),
+    eigen("4fxyz", "4f xyz", 4, 3, -2, "real"),
+    eigen("5f1", "5f", 5, 3, 1, "complex"),
+    eigen("6h3", "6h", 6, 5, 3, "complex"),
+    eigen("8k4", "8k", 8, 7, 4, "real"),
+    eigen("9g2", "9g", 9, 4, 2, "complex"),
+  ]],
+  ["In motion", [
+    { id: "kepler", short: "Orbiting", name: "Orbiting electron", terms: rydberg, period: TAU * RYD ** 3, secs: 7, tilt: 0.75,
+      recipe: "Σ c<sub>n</sub> |n, n−1, n−1⟩, n = 11…18",
+      about: "Eight circular orbits add up to one lump that circles the nucleus like a planet. It spreads round the ring, breaks into several lumps, then partly gathers itself again: a quantum revival.",
+      facts: [["Orbit time", "463 fs"], ["Orbit radius", "about 220 a₀"]] },
+    { id: "dipole", short: "Light emitter", name: "Lyman-α dipole", terms: () => [real(1, 0, 0, HALF), real(2, 1, 0, HALF)], period: TAU / 0.375, secs: 4,
+      recipe: "(1s + 2p<sub>z</sub>) / √2",
+      about: "Caught between two levels, the charge sloshes up and down. That oscillation is the antenna that emits hydrogen's ultraviolet Lyman-α light.",
+      facts: [["Beat period", "0.405 fs"], ["Photon energy", "10.2 eV"]] },
+    { id: "breathe", short: "Breathing", name: "Breathing shells", terms: () => [real(2, 0, 0, 0.5), real(3, 0, 0, 0.65), real(4, 0, 0, 0.57)], period: TAU / (En(3) - En(2)), secs: 5, cut: 1,
+      recipe: "0.50 (2s) + 0.65 (3s) + 0.57 (4s)",
+      about: "Three round states interfere, so the atom swells and contracts in rings. The front half is cut away to show the inside.",
+      facts: [["2s–3s beat", "2.19 fs"], ["Symmetry", "spherical"]] },
+    { id: "pinwheel", short: "Pinwheel", name: "Pinwheel", terms: () => [term(3, 2, -2, { re: HALF }), term(4, 3, 3, { re: HALF })], period: TAU / (En(4) - En(3)), secs: 5, tilt: 0.85,
+      recipe: "(3d<sub>m=−2</sub> + 4f<sub>m=+3</sub>) / √2",
+      about: "Two states carrying opposite angular momentum interfere in five petals, and the energy gap between them turns the wheel.",
+      facts: [["Petals", "5"], ["Advance by one petal", "6.25 fs"]] },
+    { id: "shuttle", short: "Shuttle", name: "Shared electron", terms: () => [...h2(1, E_G, HALF), ...h2(-1, E_U, HALF)], period: TAU / (E_U - E_G), secs: 4, nuclei: PAIR,
+      recipe: "(σ<sub>g</sub> + σ<sub>u</sub>*) / √2 in H₂⁺",
+      about: "One electron, two protons. Mixing the bonding and antibonding states makes it hop from one proton to the other and back.",
+      facts: [["Round trip", "0.349 fs"], ["Proton spacing", "2.0 a₀"], ["Model", "LCAO approximation"]] },
+  ]],
+  ["Sculptures", [
+    { id: "icosa", short: "Icosahedral", name: "Icosahedral 7i", still: true, tilt: 0.35,
+      terms: () => [real(7, 6, 0, Math.sqrt(11) / 5), real(7, 6, 5, Math.sqrt(14) / 5)],
+      recipe: "(√11 Y<sub>6,0</sub> + √14 Y<sub>6,5</sub>) / 5",
+      about: "A true energy state of hydrogen with the symmetry of a football: 12 lobes at the corners of an icosahedron and 20 of opposite sign on its faces.",
+      facts: [["Energy", "−0.278 eV"], ["Angular nodes", "6"]] },
+    { id: "cubic", short: "Cubic", name: "Cubic 5g", still: true, tilt: 0.45,
+      terms: () => [real(5, 4, 0, Math.sqrt(7 / 12)), real(5, 4, 4, Math.sqrt(5 / 12))],
+      recipe: "√(7/12) Y<sub>4,0</sub> + √(5/12) Y<sub>4,4</sub>",
+      about: "Six lobes face the sides of a cube and eight point to its corners. Crystals split atomic levels into shapes like this.",
+      facts: [["Energy", "−0.544 eV"], ["Angular nodes", "4"]] },
+    { id: "comet", short: "Stark comet", name: "Stark comet", still: true, tilt: 0.15, nuclei: [STARK_AT], terms: () => starkTerms(8),
+      recipe: "Σ c<sub>ℓ</sub> |8, ℓ, 0⟩, ℓ = 0…7",
+      about: "The most lopsided state of level 8, which a weak electric field picks out. The charge streams to one side of the nucleus in a banded tail.",
+      facts: [["Energy", "−0.213 eV"], ["Charge offset", "84 a₀"]] },
+    { id: "sp3", short: "sp³ hybrid", name: "sp³ hybrid", still: true, tilt: 0.2,
+      terms: () => [real(2, 0, 0, 0.5), real(2, 1, 1, 0.5), real(2, 1, -1, 0.5), real(2, 1, 0, 0.5)],
+      recipe: "½ (2s + 2p<sub>x</sub> + 2p<sub>y</sub> + 2p<sub>z</sub>)",
+      about: "One of the four lopsided orbitals chemists use to explain the tetrahedral bonds of methane and diamond.",
+      facts: [["Energy", "−3.401 eV"], ["Bond angle", "109.5°"]] },
+  ]],
+  ["Molecules", [
+    { id: "bond", short: "Bond", name: "H₂⁺ bond σ<sub>g</sub>", still: true, tilt: 0.1, nuclei: PAIR, terms: () => h2(1, E_G),
+      recipe: "1s<sub>A</sub> + 1s<sub>B</sub>", about: "The waves around two protons add up between them. That extra charge in the middle is what a chemical bond is.",
+      facts: [["Proton spacing", "2.0 a₀"], ["Model", "LCAO approximation"]] },
+    { id: "antibond", short: "Antibond", name: "H₂⁺ antibond σ<sub>u</sub>*", still: true, tilt: 0.1, nuclei: PAIR, terms: () => h2(-1, E_U),
+      recipe: "1s<sub>A</sub> − 1s<sub>B</sub>", about: "Flip one sign and the waves cancel halfway. With no charge in the middle to hold them, the protons push apart.",
+      facts: [["Proton spacing", "2.0 a₀"], ["Model", "LCAO approximation"]] },
+    { id: "ringcurrent", short: "Ring current", name: "Benzene ring current", tilt: 0.7, nuclei: RING, terms: () => benzene(1), period: TAU / 0.34, secs: 8,
+      recipe: "Σ<sub>j</sub> e<sup>iπj/3</sup> 2p<sub>z</sub>(j)", about: "The wave winds once around six carbon atoms, so the electron carries a current round the ring. Colour shows the phase travelling.",
+      facts: [["Phase step per atom", "60°"], ["Model", "LCAO approximation"]] },
+    { id: "benzene3", short: "Benzene π*", name: "Benzene π*", still: true, tilt: 0.7, nuclei: RING, terms: () => benzene(3),
+      recipe: "Σ<sub>j</sub> (−1)<sup>j</sup> 2p<sub>z</sub>(j)", about: "Every neighbour has the opposite sign, splitting the ring into twelve separate lobes. It is benzene's highest π level.",
+      facts: [["Phase step per atom", "180°"], ["Model", "LCAO approximation"]] },
+  ]],
+];
+const SCENES = GALLERY.flatMap(g => g[1]);
+
+function sceneTerms(s) { return s.terms ? s.terms() : [term(s.n, s.l, s.m, { real: s.mode === "real" })]; }
+const isStill = s => s.terms ? !!s.still : s.mode === "real" || s.m === 0;
+const flowM = s => s.terms || s.mode === "real" ? 0 : s.m;
+
+// ---------- cyclic palettes: six stops from phase 0 (psi > 0) round to pi (psi < 0) and back ----------
+const PALETTES = {
+  Spectrum: ["#3d8bff", "#9a5cff", "#ff4fa0", "#ff6a3d", "#ffc83a", "#2fdca0"],
+  Aurora:   ["#2ff0b0", "#23b8e8", "#4668ff", "#b04dff", "#7a5cff", "#1fc7d6"],
+  Ember:    ["#ffb63d", "#ff6a2b", "#e8304f", "#6a4dff", "#c23a9a", "#ff7a4a"],
+  Lagoon:   ["#5fe3ff", "#5a9bff", "#ff8fb0", "#ff6b81", "#ffb199", "#9adfd8"],
+};
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const toLin = c => c.map(v => v ** 2.2);
+const palLin = name => PALETTES[name].map(h => toLin(hex(h)));
+function palColor(stops, phase) {       // same interpolation as the shader
+  const h = ((phase / TAU) % 1 + 1) % 1 * 6, i = h | 0, f = h - i, a = stops[i % 6], b = stops[(i + 1) % 6];
+  return a.map((v, k) => v + (b[k] - v) * f);
 }
-function hsl2rgb(h, s, l) {
-  const f = (nn) => {
-    const k = (nn + h * 12) % 12;
-    return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-  };
-  return [f(0), f(8), f(4)];
-}
-const POS_COL = hsl2rgb(0.58, 0.85, 0.62); // blue  (psi > 0)
-const NEG_COL = hsl2rgb(0.02, 0.85, 0.62); // red   (psi < 0)
+const css = lin => `rgb(${lin.map(v => Math.round(255 * v ** (1 / 2.2))).join(",")})`;
 
 /* ================================================================
-   WebGL point-cloud renderer
+   WebGL2 renderer: additive points -> HDR buffer -> bloom -> tone map
    ================================================================ */
-const canvas = document.getElementById("glcanvas");
-const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false });
-if (!gl) document.body.innerHTML = "<p style='padding:2em'>WebGL not supported.</p>";
+const $ = id => document.getElementById(id);
+const canvas = $("glcanvas");
+const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, powerPreference: "high-performance" });
+if (!gl) {
+  document.body.innerHTML = "<p style='padding:2em'>This page needs WebGL 2, which your browser or device has switched off or does not support.</p>";
+  throw new Error("WebGL 2 unavailable");
+}
+const HDR = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+const LDR_SCALE = HDR ? 1 : 0.2;   // 8-bit fallback: store dimmer, expand when tone mapping
 
-const VS = `
-attribute vec3 aPos;
-attribute vec3 aCol;
-uniform mat4 uMVP;
-uniform float uSize;
-uniform float uSlice;   // 1 = cut y>0
-varying vec3 vCol;
-varying float vKill;
+const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 aPos;    // xyz (fitted units), random seed
+layout(location=1) in vec4 aPrev;   // where this point was in the previous cloud, and its weight
+layout(location=2) in vec4 aA0;     // component amplitudes, (re, im) pairs
+layout(location=3) in vec4 aA1;
+layout(location=4) in vec4 aA2;
+layout(location=5) in vec4 aA3;
+uniform mat4 uView, uProj;
+uniform vec2 uPh[8];                // e^(-i E t)
+uniform vec3 uPal[6];
+uniform vec3 uCut;                  // horizontal direction towards the viewer
+uniform float uCutMode, uSize, uPx, uGain, uMorph, uTime, uTwinkle;
+uniform float uFlowM, uFlowT, uFlowCap, uFit;
+out vec3 vCol;
+vec2 cmul(vec2 a, vec2 b) { return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
 void main() {
-  vKill = (uSlice > 0.5 && aPos.y > 0.0) ? 1.0 : 0.0;
-  gl_Position = uMVP * vec4(aPos, 1.0);
-  float w = max(gl_Position.w, 0.1);
-  gl_PointSize = clamp(uSize * 90.0 / w, 1.0, 14.0);
-  vCol = aCol;
+  vec2 psi = cmul(aA0.xy,uPh[0]) + cmul(aA0.zw,uPh[1]) + cmul(aA1.xy,uPh[2]) + cmul(aA1.zw,uPh[3])
+           + cmul(aA2.xy,uPh[4]) + cmul(aA2.zw,uPh[5]) + cmul(aA3.xy,uPh[6]) + cmul(aA3.zw,uPh[7]);
+  float w = dot(psi, psi);
+  float phase = atan(psi.y, psi.x + (w == 0.0 ? 1e-9 : 0.0));
+  vec3 p = aPos.xyz;
+  if (uFlowM != 0.0) {
+    // probability current of an Lz eigenstate: angular speed m / rho^2, which leaves |psi|^2 unchanged
+    float rho = max(length(p.xy) * uFit, 1e-3);
+    float d = uFlowT * sign(uFlowM) * min(abs(uFlowM) / (rho * rho), uFlowCap);
+    float c = cos(d), s = sin(d);
+    p.xy = mat2(c, s, -s, c) * p.xy;
+    phase += uFlowM * d;
+  }
+  float k = clamp(uMorph * 1.5 - aPos.w * 0.5, 0.0, 1.0);
+  k = k * k * (3.0 - 2.0 * k);
+  p = mix(aPrev.xyz, p, k);
+  w = mix(aPrev.w, w, k);
+
+  float cut = dot(p, uCut), vis = 1.0;
+  if (uCutMode > 1.5) vis = exp(-cut * cut * 900.0) * 7.0;
+  else if (uCutMode > 0.5) vis = 1.4 * (1.0 - smoothstep(-0.015, 0.015, cut));
+
+  vec4 v = uView * vec4(p, 1.0);
+  gl_Position = uProj * v;
+  float dist = max(-v.z, 0.1);
+  float want = uSize * uPx / dist, px = clamp(want, 1.3, 64.0);
+  gl_PointSize = px;
+  float h = fract(phase / 6.2831853) * 6.0; int i = int(h) % 6;
+  float tw = 1.0 + uTwinkle * sin(uTime * (0.6 + 1.8 * fract(aPos.w * 57.0)) + aPos.w * 400.0);
+  float depth = exp((v.z - uView[3].z) * 0.6);   // nearer is brighter
+  vCol = mix(uPal[i], uPal[(i + 1) % 6], fract(h)) * (uGain * w * vis * tw * depth * (want * want) / (px * px));
+  if (w * vis < 0.002 || dist < 0.15) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
-const FS = `
-precision mediump float;
-varying vec3 vCol;
-varying float vKill;
-uniform float uBright;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vCol; out vec4 o;
 void main() {
-  if (vKill > 0.5) discard;
-  vec2 d = gl_PointCoord - vec2(0.5);
+  vec2 d = gl_PointCoord - 0.5;
   float r2 = dot(d, d);
   if (r2 > 0.25) discard;
-  float fall = exp(-r2 * 9.0);
-  gl_FragColor = vec4(vCol * uBright * fall * 0.3, 1.0);
+  o = vec4(vCol * exp(-r2 * 9.0), 1.0);
 }`;
+const QUAD = `#version 300 es
+out vec2 uv;
+void main() { uv = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0); gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }`;
+const BLUR = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform vec2 uDir;
+void main() {
+  vec3 c = texture(uTex, uv).rgb * 0.227;
+  c += (texture(uTex, uv + uDir * 1.385).rgb + texture(uTex, uv - uDir * 1.385).rgb) * 0.316;
+  c += (texture(uTex, uv + uDir * 3.231).rgb + texture(uTex, uv - uDir * 3.231).rgb) * 0.0703;
+  o = vec4(c, 1.0);
+}`;
+const TONE = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform sampler2D uTex, uB0, uB1, uB2;
+uniform float uGlow, uScale, uAspect; uniform vec2 uCentre; uniform vec3 uTint, uTint2;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  vec3 c = texture(uTex, uv).rgb;
+  c += uGlow * (texture(uB0, uv).rgb * 0.24 + texture(uB1, uv).rgb * 0.12 + texture(uB2, uv).rgb * 0.05);
+  c *= uScale;
+  // compress brightness only, so dense regions keep their colour instead of clipping to white
+  float L = max(max(c.r, c.g), max(c.b, 1e-6));
+  float m = 1.0 - exp(-1.25 * pow(L, 1.05));
+  vec3 col = c / L * m;
+  col = mix(col, vec3(m), 0.42 * smoothstep(0.8, 4.0, L));
+  vec2 q = (uv - uCentre) * vec2(uAspect, 1.0);
+  float g = exp(-dot(q, q) * 3.0);
+  vec3 bg = vec3(0.0016, 0.0019, 0.0034) + g * 0.007 * mix(uTint2, uTint, clamp(uv.y * 1.4 - 0.2, 0.0, 1.0));
+  col += bg * (1.0 - m);
+  o = vec4(pow(col, vec3(1.0 / 2.2)) + (hash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
+}`;
+// nuclei (points) and the axis (line)
+const MARK_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 aPos; uniform mat4 uView, uProj; uniform float uPx;
+void main() { vec4 v = uView * vec4(aPos.xyz, 1.0); gl_Position = uProj * v; gl_PointSize = clamp(0.055 * uPx / max(-v.z, 0.1), 5.0, 60.0); }`;
+const MARK_FS = `#version 300 es
+precision highp float;
+uniform vec4 uCol; uniform float uDot; out vec4 o;
+void main() { float f = 1.0; if (uDot > 0.5) { vec2 d = gl_PointCoord - 0.5; f = max(0.0, exp(-dot(d, d) * 30.0) - 0.0005); } o = vec4(uCol.rgb * f, 1.0); }`;
 
-function compile(type, src) {
-  const s = gl.createShader(type);
-  gl.shaderSource(s, src); gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-  return s;
-}
-const prog = gl.createProgram();
-gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
-gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
-gl.linkProgram(prog);
-gl.useProgram(prog);
-
-const locPos = gl.getAttribLocation(prog, "aPos");
-const locCol = gl.getAttribLocation(prog, "aCol");
-const locMVP = gl.getUniformLocation(prog, "uMVP");
-const locSize = gl.getUniformLocation(prog, "uSize");
-const locSlice = gl.getUniformLocation(prog, "uSlice");
-const locBright = gl.getUniformLocation(prog, "uBright");
-
-const bufPos = gl.createBuffer();
-const bufCol = gl.createBuffer();
-gl.enableVertexAttribArray(locPos);
-gl.enableVertexAttribArray(locCol);
-
-gl.enable(gl.BLEND);
-gl.blendFunc(gl.ONE, gl.ONE);   // additive
-
-// axis line (z-axis) drawn with same shader as 2 fat points per segment — simpler: separate tiny program not needed; draw as GL_LINES with its own buffers via a second minimal program
-const axisProg = gl.createProgram();
-gl.attachShader(axisProg, compile(gl.VERTEX_SHADER,
-  "attribute vec3 aPos; uniform mat4 uMVP; void main(){ gl_Position = uMVP * vec4(aPos,1.0); }"));
-gl.attachShader(axisProg, compile(gl.FRAGMENT_SHADER,
-  "precision mediump float; void main(){ gl_FragColor = vec4(0.45,0.52,0.7,0.35); }"));
-gl.linkProgram(axisProg);
-const axisMVP = gl.getUniformLocation(axisProg, "uMVP");
-const axisPosLoc = gl.getAttribLocation(axisProg, "aPos");
-const axisBuf = gl.createBuffer();
-
-// ---------- matrices ----------
-function mat4Mul(a, b) {
-  const o = new Float32Array(16);
-  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
-    let s = 0;
-    for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
-    o[c * 4 + r] = s;
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
   }
-  return o;
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+    const name = gl.getActiveUniform(p, i).name;
+    u[name.replace("[0]", "")] = gl.getUniformLocation(p, name);
+  }
+  return { p, u };
 }
-function perspective(fovy, asp, near, far) {
+const pCloud = program(VS, FS), pBlur = program(QUAD, BLUR), pTone = program(QUAD, TONE), pMark = program(MARK_VS, MARK_FS);
+
+const bufPos = gl.createBuffer(), bufPrev = gl.createBuffer(), bufAmp = gl.createBuffer(), bufMark = gl.createBuffer();
+const vaoCloud = gl.createVertexArray(), vaoMark = gl.createVertexArray(), vaoNone = gl.createVertexArray();
+function attrib(loc, buf, size, stride, off) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
+}
+gl.bindVertexArray(vaoCloud);
+attrib(0, bufPos, 4, 0, 0); attrib(1, bufPrev, 4, 0, 0);
+for (let i = 0; i < 4; i++) attrib(2 + i, bufAmp, 4, 64, 16 * i);
+gl.bindVertexArray(vaoMark); attrib(0, bufMark, 4, 0, 0);
+gl.blendFunc(gl.ONE, gl.ONE);
+
+// ---------- render targets ----------
+let targets = null;
+function makeTarget(w, h) {
+  const tex = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  if (HDR) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return { tex, fb, w, h };
+}
+function resizeTargets(w, h) {
+  if (targets) for (const t of [targets.main, ...targets.bloom.flat()]) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+  const half = k => [0, 1].map(() => makeTarget(Math.max(1, w >> k), Math.max(1, h >> k)));
+  targets = { main: makeTarget(w, h), bloom: [half(2), half(4), half(5)] };
+}
+function pass(prog, dst) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null);
+  gl.viewport(0, 0, dst ? dst.w : canvas.width, dst ? dst.h : canvas.height);
+  gl.useProgram(prog.p); gl.bindVertexArray(vaoNone);
+}
+function blur(src, dst, dx, dy) {
+  pass(pBlur, dst);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex);
+  gl.uniform1i(pBlur.u.uTex, 0); gl.uniform2f(pBlur.u.uDir, dx, dy);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---------- matrices (column-major) ----------
+function projection(fovy, asp, near, far, ox, oy) {   // ox, oy: where the origin lands, in clip units
   const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
-  return new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+  return new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, -ox, -oy, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
 }
-function rotXY(rx, ry) {
-  const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
-  // R = Rx * Ry, column-major
-  return new Float32Array([cy, sx * sy, -cx * sy, 0, 0, cx, sx, 0, sy, -sx * cy, cx * cy, 0, 0, 0, 0, 1]);
+// z-up turntable: spin about z, tilt towards the viewer, then step back
+function viewMatrix(spin, tilt, dist) {
+  const c = Math.cos(spin), s = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt);
+  return new Float32Array([c, s * st, -s * ct, 0, -s, c * st, -c * ct, 0, 0, ct, st, 0, 0, 0, -dist, 1]);
 }
-function translateZ(m, z) { const o = new Float32Array(m); o[14] += z; return o; }
-function scaleM(s) { return new Float32Array([s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1]); }
 
 // ---------- state ----------
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const state = {
-  n: 3, l: 2, m: 1, mode: "complex",
-  points: 60000, size: 1, bright: 1,
-  slice: false, spin: true, axes: true,
-  rotX: -1.1, rotY: 0.4, dist: 3.2, fitR: 20,
-  count: 0
+  scene: null, n: 3, l: 2, m: 1, mode: "complex", palette: "Spectrum",
+  points: 140000, size: 1, bright: 1, glow: 0.8, speed: 1,
+  cut: 0, spin: !calm, flow: true, axes: true, playing: !calm,
+  yaw: 0.5, tilt: 0.3, zoom: 1, t: 0
 };
+let cloud = null, morph = 1, pal = palLin("Spectrum"), marks = 0, wall = 0;
 
-function regen() {
-  const { pos, col, fitR } = buildOrbital(state.n, state.l, state.m, state.mode, state.points);
-  state.fitR = fitR;
-  state.count = state.points;
-  gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
-  gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ARRAY_BUFFER, bufCol);
-  gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
-  // z-axis segment sized to the cloud
-  gl.bindBuffer(gl.ARRAY_BUFFER, axisBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, -fitR * 1.15, 0, 0, fitR * 1.15]), gl.STATIC_DRAW);
-  updateInfo();
+const rate = s => (s.period || TAU / Math.abs(En(s.n))) / (s.secs || 12);    // atomic time units per second
+const flowCap = s => 2.5 / rate(s);
+const phases = new Float32Array(2 * MAX_E);
+function setPhases(c, s, t) {
+  // A common phase is unobservable. Measure from the mean energy when several beat; from zero for a single travelling wave.
+  const ref = isStill(s) || c.energies.length > 1 ? c.energies.reduce((a, b) => a + b) / c.energies.length : 0;
+  phases.fill(0);
+  c.energies.forEach((E, i) => { const p = -(E - ref) * t; phases[2 * i] = Math.cos(p); phases[2 * i + 1] = Math.sin(p); });
+}
+
+// where each point is on screen now, so the next cloud can grow out of it
+function snapshot(count) {
+  const out = new Float32Array(count * 4);
+  if (!cloud) {
+    for (let i = 0; i < count * 4; i++) out[i] = i % 4 === 3 ? 0 : (Math.random() - 0.5) * 0.05;
+    return out;
+  }
+  const { pos, amp, energies, fitR, scene: s } = cloud, fm = state.flow ? flowM(s) : 0, cap = flowCap(s);
+  setPhases(cloud, s, state.t);
+  for (let i = 0; i < count; i++) {
+    const j = i % cloud.count;
+    let x = pos[4 * j], y = pos[4 * j + 1], z = pos[4 * j + 2], re = 0, im = 0;
+    for (let e = 0; e < energies.length; e++) {
+      const a = amp[16 * j + 2 * e], b = amp[16 * j + 2 * e + 1], c = phases[2 * e], d = phases[2 * e + 1];
+      re += a * c - b * d; im += a * d + b * c;
+    }
+    let w = re * re + im * im;
+    if (fm) {
+      const rho = Math.max(Math.hypot(x, y) * fitR, 1e-3);
+      const g = state.t * Math.sign(fm) * Math.min(Math.abs(fm) / (rho * rho), cap), c = Math.cos(g), q = Math.sin(g);
+      [x, y] = [c * x - q * y, q * x + c * y];
+    }
+    if (morph < 1 && j < cloud.prev.length / 4) {
+      let k = Math.max(0, Math.min(1, morph * 1.5 - pos[4 * j + 3] * 0.5)); k = k * k * (3 - 2 * k);
+      const p = cloud.prev;
+      x = p[4 * j] + (x - p[4 * j]) * k; y = p[4 * j + 1] + (y - p[4 * j + 1]) * k;
+      z = p[4 * j + 2] + (z - p[4 * j + 2]) * k; w = p[4 * j + 3] + (w - p[4 * j + 3]) * k;
+    }
+    out[4 * i] = x; out[4 * i + 1] = y; out[4 * i + 2] = z; out[4 * i + 3] = w;
+  }
+  return out;
+}
+
+function upload(buf, data) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); }
+function regen(keepTime) {
+  const s = state.scene, prev = snapshot(state.points);
+  cloud = buildCloud(sceneTerms(s), state.points);
+  cloud.scene = s; cloud.prev = prev;
+  if (!keepTime) state.t = 0;
+  morph = calm || keepTime ? 1 : 0;
+  upload(bufPos, cloud.pos); upload(bufPrev, prev); upload(bufAmp, cloud.amp);
+  const nuclei = s.nuclei || [[0, 0, 0]];
+  marks = nuclei.length;
+  upload(bufMark, new Float32Array([0, 0, -1.25, 1, 0, 0, 1.25, 1, ...nuclei.flatMap(p => [...p.map(v => v / cloud.fitR), 1])]));
+}
+
+// ---------- layout: keep the cloud centred in the space the UI leaves free ----------
+let free = { x: 0, y: 0, s: 1 };
+function layout() {
+  const W = innerWidth, H = innerHeight, clean = document.body.classList.contains("clean"), wide = W > 860;
+  let l = 0, r = 0, t = 0, b = 0;
+  if (!clean) {
+    b = $("strip").offsetHeight;
+    if (wide) { r = 290; l = Math.min(200, W * 0.13); }
+    else t = Math.min($("info").offsetHeight, H * 0.35);
+  }
+  free = { x: (l - r) / W, y: (b - t) / H, s: Math.min(W - l - r, H - t - b) / H };
 }
 
 // ---------- render loop ----------
 let lastT = 0;
-function frame(t) {
-  const dt = Math.min(0.05, (t - lastT) / 1000 || 0);
-  lastT = t;
-  if (state.spin && !drag.active) state.rotY += dt * 0.25;
+const FOV = 0.7, BASE = 0.017;
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000 || 0);
+  lastT = now;
+  const s = state.scene;
+  if (state.spin && !pointers.size) state.yaw += dt * 0.18;
+  if (state.playing) { wall += dt; if (!isStill(s)) state.t += dt * rate(s) * state.speed; }
+  morph = Math.min(1, morph + dt / 1.3);
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth * dpr, h = canvas.clientHeight * dpr;
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  gl.viewport(0, 0, w, h);
-  gl.clearColor(0.027, 0.035, 0.059, 1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  if (!targets || canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; resizeTargets(w, h); }
 
-  const proj = perspective(0.9, w / h, 0.05, 100);
-  const sc = 1 / (state.fitR || 1);
-  const model = mat4Mul(rotXY(state.rotX, state.rotY), scaleM(sc));
-  const view = translateZ(model, -state.dist);
-  const mvp = mat4Mul(proj, view);
+  const dist = 1.2 / (Math.tan(FOV / 2) * Math.max(0.2, free.s)) * state.zoom;
+  const view = viewMatrix(state.yaw, state.tilt, dist), proj = projection(FOV, w / h, 0.05, 200, free.x, free.y);
+  const px = h / (2 * Math.tan(FOV / 2));           // pixels per unit at distance 1
+  const size = BASE * state.size * Math.sqrt(140000 / cloud.count) * (state.cut === 2 ? 1.6 : 1);
+
+  // accumulate the cloud
+  pass(pCloud, targets.main);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND); gl.bindVertexArray(vaoCloud);
+  const u = pCloud.u;
+  setPhases(cloud, s, state.t);
+  gl.uniformMatrix4fv(u.uView, false, view); gl.uniformMatrix4fv(u.uProj, false, proj);
+  gl.uniform2fv(u.uPh, phases); gl.uniform3fv(u.uPal, pal.flat());
+  gl.uniform3f(u.uCut, -Math.sin(state.yaw), -Math.cos(state.yaw), 0);
+  gl.uniform1f(u.uCutMode, state.cut); gl.uniform1f(u.uSize, size); gl.uniform1f(u.uPx, px);
+  // each disc integrates to 0.31 size^2, so this makes the dense parts of any cloud land near 1
+  gl.uniform1f(u.uGain, LDR_SCALE * 1.1 * state.bright / (cloud.count * cloud.dens * 0.31 * size * size));
+  gl.uniform1f(u.uMorph, morph); gl.uniform1f(u.uTime, wall % 3600); gl.uniform1f(u.uTwinkle, calm ? 0 : 0.35);
+  gl.uniform1f(u.uFlowM, state.flow ? flowM(s) : 0); gl.uniform1f(u.uFlowT, state.t);
+  gl.uniform1f(u.uFlowCap, flowCap(s)); gl.uniform1f(u.uFit, cloud.fitR);
+  gl.drawArrays(gl.POINTS, 0, cloud.count);
 
   if (state.axes) {
-    gl.useProgram(axisProg);
-    gl.uniformMatrix4fv(axisMVP, false, mvp);
-    gl.bindBuffer(gl.ARRAY_BUFFER, axisBuf);
-    gl.enableVertexAttribArray(axisPosLoc);
-    gl.vertexAttribPointer(axisPosLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.LINES, 0, 2);
+    gl.useProgram(pMark.p); gl.bindVertexArray(vaoMark);
+    gl.uniformMatrix4fv(pMark.u.uView, false, view); gl.uniformMatrix4fv(pMark.u.uProj, false, proj); gl.uniform1f(pMark.u.uPx, px);
+    const k = LDR_SCALE;
+    gl.uniform1f(pMark.u.uDot, 0); gl.uniform4f(pMark.u.uCol, 0.05 * k, 0.06 * k, 0.085 * k, 1); gl.drawArrays(gl.LINES, 0, 2);
+    gl.uniform1f(pMark.u.uDot, 1); gl.uniform4f(pMark.u.uCol, 5 * k, 4.6 * k, 4 * k, 1); gl.drawArrays(gl.POINTS, 2, marks);
   }
+  gl.disable(gl.BLEND);
 
-  gl.useProgram(prog);
-  gl.uniformMatrix4fv(locMVP, false, mvp);
-  gl.uniform1f(locSize, state.size);
-  gl.uniform1f(locSlice, state.slice ? 1 : 0);
-  gl.uniform1f(locBright, state.bright);
-  gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
-  gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, bufCol);
-  gl.vertexAttribPointer(locCol, 3, gl.FLOAT, false, 0, 0);
-  gl.drawArrays(gl.POINTS, 0, state.count);
+  // bloom at three scales, then tone map to screen
+  let src = targets.main;
+  for (const [a, b] of targets.bloom) {
+    blur(src, a, 1 / a.w, 0); blur(a, b, 0, 1 / a.h);
+    blur(b, a, 1.7 / a.w, 0); blur(a, b, 0, 1.7 / a.h);
+    src = b;
+  }
+  pass(pTone, null);
+  [targets.main, ...targets.bloom.map(p => p[1])].forEach((t, i) => {
+    gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.uniform1i(pTone.u[["uTex", "uB0", "uB1", "uB2"][i]], i);
+  });
+  gl.uniform1f(pTone.u.uGlow, state.glow); gl.uniform1f(pTone.u.uScale, 1 / LDR_SCALE); gl.uniform1f(pTone.u.uAspect, w / h);
+  gl.uniform2f(pTone.u.uCentre, 0.5 + free.x / 2, 0.5 + free.y / 2);
+  gl.uniform3fv(pTone.u.uTint, pal[0]); gl.uniform3fv(pTone.u.uTint2, pal[3]);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+  if (!isStill(s)) {
+    const fs = state.t * 0.0241888;
+    $("clock-t").textContent = fs.toFixed(fs < 10 ? 3 : fs < 100 ? 2 : 0) + " fs";
+  }
   requestAnimationFrame(frame);
 }
 
-// ---------- interaction ----------
-const drag = { active: false, x: 0, y: 0 };
-canvas.addEventListener("pointerdown", (e) => {
-  drag.active = true; drag.x = e.clientX; drag.y = e.clientY;
+// ---------- pointer, wheel, keyboard ----------
+const pointers = new Map();
+let pinch = 0;
+const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+const zoomBy = f => { state.zoom = Math.max(0.3, Math.min(4, state.zoom * f)); };
+canvas.addEventListener("pointerdown", e => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) pinch = spread();
   canvas.classList.add("dragging"); canvas.setPointerCapture(e.pointerId);
 });
-canvas.addEventListener("pointermove", (e) => {
-  if (!drag.active) return;
-  state.rotY += (e.clientX - drag.x) * 0.006;
-  state.rotX += (e.clientY - drag.y) * 0.006;
-  state.rotX = Math.max(-Math.PI, Math.min(Math.PI, state.rotX));
-  drag.x = e.clientX; drag.y = e.clientY;
+canvas.addEventListener("pointermove", e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  if (pointers.size === 1) {
+    state.yaw += (e.clientX - p.x) * 0.006;
+    state.tilt = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, state.tilt + (e.clientY - p.y) * 0.006));
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 2) { const d = spread(); if (d > 0) { zoomBy(pinch / d); pinch = d; } }
 });
-canvas.addEventListener("pointerup", () => { drag.active = false; canvas.classList.remove("dragging"); });
-canvas.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  state.dist *= Math.exp(e.deltaY * 0.0012);
-  state.dist = Math.max(1.2, Math.min(12, state.dist));
-}, { passive: false });
+for (const ev of ["pointerup", "pointercancel"]) canvas.addEventListener(ev, e => {
+  pointers.delete(e.pointerId);
+  if (!pointers.size) canvas.classList.remove("dragging");
+});
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("select, input")) return;
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    e.preventDefault();
+    const i = SCENES.indexOf(state.scene), d = e.key === "ArrowRight" ? 1 : -1;
+    show(SCENES[i < 0 ? 0 : (i + d + SCENES.length) % SCENES.length]);
+  } else if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); togglePlay(); }
+  else if (e.key === "h" || e.key === "H") { document.body.classList.toggle("clean"); layout(); }
+});
+addEventListener("resize", layout);
 
 /* ================================================================
    UI wiring
    ================================================================ */
-const selN = document.getElementById("sel-n");
-const selL = document.getElementById("sel-l");
-const selM = document.getElementById("sel-m");
-
-for (let n = 1; n <= 7; n++) selN.add(new Option(n, n));
-
-function fillL() {
-  const prev = state.l;
-  selL.innerHTML = "";
-  for (let l = 0; l < state.n; l++) selL.add(new Option(`${l}  (${L_LETTERS[l]})`, l));
-  state.l = Math.min(prev, state.n - 1);
-  selL.value = state.l;
-}
-function fillM() {
-  const prev = state.m;
-  selM.innerHTML = "";
+const press = (root, test) => root.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", test(b)));
+const selN = $("sel-n"), selL = $("sel-l"), selM = $("sel-m");
+for (let n = 1; n <= 10; n++) selN.add(new Option(n, n));
+function syncSelects() {
+  state.l = Math.min(state.l, state.n - 1);
+  if (Math.abs(state.m) > state.l) state.m = 0;
+  selL.innerHTML = selM.innerHTML = "";
+  for (let l = 0; l < state.n; l++) selL.add(new Option(`${l} (${L_LETTERS[l]})`, l));
   for (let m = -state.l; m <= state.l; m++) selM.add(new Option((m > 0 ? "+" : "") + m, m));
-  state.m = Math.abs(prev) <= state.l ? prev : 0;
-  selM.value = state.m;
+  selN.value = state.n; selL.value = state.l; selM.value = state.m;
+  press($("mode-seg"), b => !(state.scene && state.scene.terms) && b.dataset.v === state.mode);
 }
-selN.addEventListener("change", () => { state.n = +selN.value; fillL(); fillM(); clearPresetHi(); regen(); });
-selL.addEventListener("change", () => { state.l = +selL.value; fillM(); clearPresetHi(); regen(); });
-selM.addEventListener("change", () => { state.m = +selM.value; clearPresetHi(); regen(); });
-
-// presets
-const PRESETS = [
-  ["1s", 1, 0, 0, "complex"],
-  ["2p", 2, 1, 0, "real"],
-  ["3d", 3, 2, 1, "complex"],
-  ["3d_z2", 3, 2, 0, "real"],
-  ["4f", 4, 3, 2, "complex"],
-  ["4d_xy", 4, 2, -2, "real"],
-  ["5f", 5, 3, 1, "complex"],
-  ["6h", 6, 5, 3, "complex"],
-];
-const presetWrap = document.getElementById("presets");
-PRESETS.forEach(([name, n, l, m, mode]) => {
-  const b = document.createElement("button");
-  b.textContent = name.replace("_z2", "z²").replace("_xy", "xy");
-  b.addEventListener("click", () => {
-    state.n = n; state.l = l; state.m = m; state.mode = mode;
-    selN.value = n; fillL(); selL.value = l; state.l = l; fillM(); selM.value = m; state.m = m;
-    document.querySelectorAll("#mode-seg button").forEach(bb => bb.classList.toggle("active", bb.dataset.mode === mode));
-    clearPresetHi(); b.classList.add("active");
-    regen();
-  });
-  presetWrap.appendChild(b);
-});
-function clearPresetHi() { document.querySelectorAll("#presets button").forEach(b => b.classList.remove("active")); }
-
-// mode segment
-document.querySelectorAll("#mode-seg button").forEach(b => {
-  b.addEventListener("click", () => {
-    state.mode = b.dataset.mode;
-    document.querySelectorAll("#mode-seg button").forEach(bb => bb.classList.toggle("active", bb === b));
-    clearPresetHi(); regen();
-  });
-});
-
-// sliders / toggles
-const bind = (id, valId, key, fmt, needRegen) => {
-  const el = document.getElementById(id), val = document.getElementById(valId);
-  el.addEventListener("input", () => {
-    state[key] = +el.value;
-    val.textContent = fmt(+el.value);
-    if (needRegen) debounceRegen();
-  });
-};
-bind("rng-pts", "val-pts", "points", v => (v / 1000) + "k", true);
-bind("rng-size", "val-size", "size", v => v.toFixed(1), false);
-bind("rng-bright", "val-bright", "bright", v => v.toFixed(1), false);
-
-let regenTimer = null;
-function debounceRegen() { clearTimeout(regenTimer); regenTimer = setTimeout(regen, 200); }
-
-document.getElementById("chk-slice").addEventListener("change", e => state.slice = e.target.checked);
-document.getElementById("chk-spin").addEventListener("change", e => state.spin = e.target.checked);
-document.getElementById("chk-axes").addEventListener("change", e => state.axes = e.target.checked);
-
-// info panel + legend
-function updateInfo() {
+function custom() {
+  syncSelects();
   const { n, l, m, mode } = state;
-  const E = -13.605693 / (n * n);
-  const letter = L_LETTERS[l] || `(ℓ=${l})`;
-  let label;
-  if (mode === "real" && REAL_NAMES[`${l}:${m}`]) {
-    const nm = REAL_NAMES[`${l}:${m}`]
-      .replace(/_\{(.+?)\}/, "<sub>$1</sub>").replace(/_(\w+)/, "<sub>$1</sub>")
-      .replace(/\^2/g, "²").replace(/\^3/g, "³");
-    label = `${n}${nm}`;
-  } else {
-    label = `${n}${letter} &nbsp;<span style="font-size:60%;color:var(--muted)">m = ${m > 0 ? "+" + m : m}</span>`;
-  }
-  document.getElementById("orb-label").innerHTML = label;
+  show(SCENES.find(s => !s.terms && s.n === n && s.l === l && s.m === m && s.mode === mode) || { n, l, m, mode });
+}
+selN.addEventListener("change", () => { state.n = +selN.value; custom(); });
+selL.addEventListener("change", () => { state.l = +selL.value; custom(); });
+selM.addEventListener("change", () => { state.m = +selM.value; custom(); });
+$("mode-seg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { state.mode = b.dataset.v; custom(); } });
 
-  const radialNodes = n - l - 1;
-  const angularNodes = l;
-  document.getElementById("info-body").innerHTML =
-    `Energy <b>E<sub>${n}</sub> = ${E.toFixed(3)} eV</b><br>` +
-    `Radial nodes <b>${radialNodes}</b> &middot; Angular nodes <b>${angularNodes}</b><br>` +
-    `&lang;r&rang; = <b>${(0.5 * (3 * n * n - l * (l + 1))).toFixed(1)} a₀</b> (Bohr radii)<br>` +
-    `Degeneracy of level n: <b>${n * n}</b> states`;
+function setCut(v) { state.cut = v; press($("cut-seg"), b => +b.dataset.v === v); }
+$("cut-seg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { autoCut = false; setCut(+b.dataset.v); } });
 
-  // legend
-  const bar = document.getElementById("legend-bar");
-  if (mode === "complex" && m !== 0) {
-    document.getElementById("legend-title").textContent = "Phase arg ψ (hue cycles " + Math.abs(m) + "× around z)";
-    const stops = [];
-    for (let i = 0; i <= 12; i++) {
-      const [r, g, b] = phaseColor(-Math.PI + (2 * Math.PI * i) / 12);
-      stops.push(`rgb(${(r * 255) | 0},${(g * 255) | 0},${(b * 255) | 0}) ${(i / 12) * 100}%`);
+let autoCut = false;   // a scene opened the cutaway itself, so leaving it closes it again
+function show(s) {
+  state.scene = s;
+  if (!s.terms) Object.assign(state, { n: s.n, l: s.l, m: s.m, mode: s.mode });
+  syncSelects();
+  if (s.cut) { if (!state.cut) { setCut(s.cut); autoCut = true; } }
+  else if (autoCut) { setCut(0); autoCut = false; }
+  state.tilt = s.tilt ?? (flowM(s) ? 0.6 : 0.3);
+  regen();
+  updateInfo();
+  press($("strip"), b => b.dataset.id === s.id);
+  const btn = s.id && $("strip").querySelector(`[data-id="${s.id}"]`);
+  if (btn) btn.scrollIntoView({ block: "nearest", inline: "center", behavior: calm ? "auto" : "smooth" });
+  try { history.replaceState(null, "", "#" + (s.id || [s.n, s.l, s.m, s.mode].join(","))); } catch { /* sandboxed page */ }
+  layout();
+}
+
+const bind = (id, key, fmt, after) => {
+  const el = $(id), out = el.nextElementSibling;
+  out.textContent = fmt(+el.value);
+  el.addEventListener("input", () => { state[key] = +el.value; out.textContent = fmt(+el.value); if (after) after(); });
+};
+let regenTimer = 0;
+bind("rng-pts", "points", v => v / 1000 + "k", () => { clearTimeout(regenTimer); regenTimer = setTimeout(() => regen(true), 200); });
+for (const k of ["size", "bright", "glow", "speed"]) bind("rng-" + k, k, v => v.toFixed(1));
+$("chk-spin").checked = state.spin;
+for (const k of ["spin", "flow", "axes"]) $("chk-" + k).addEventListener("change", e => { state[k] = e.target.checked; });
+
+const ICON = { true: '<svg viewBox="0 0 16 16"><path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/></svg>', false: '<svg viewBox="0 0 16 16"><path d="M4 1.5v13L14 8z"/></svg>' };
+function syncPlay() { $("play").innerHTML = ICON[state.playing]; $("play").setAttribute("aria-label", state.playing ? "Pause time" : "Play time"); }
+function togglePlay() { state.playing = !state.playing; syncPlay(); }
+$("play").addEventListener("click", togglePlay);
+$("toggle").addEventListener("click", () => $("toggle").setAttribute("aria-expanded", $("panel").classList.toggle("open")));
+
+// info + legend
+const markup = nm => nm.replace(/\^2/g, "²").replace(/\^3/g, "³").replace(/-/g, "−")
+  .replace(/_\{(.+?)\}/, "<sub>$1</sub>").replace(/_(\w)/, "<sub>$1</sub>");
+const signed = m => m > 0 ? "+" + m : m < 0 ? "−" + -m : "0";
+function describe(s) {
+  if (s.terms) return s;
+  const { n, l, m, mode } = s, letter = L_LETTERS[l], nodes = n - l - 1, nm = mode === "real" && REAL_NAMES[l + ":" + m];
+  const plural = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
+  const about = l === 0 ? (nodes ? `A round cloud with ${plural(nodes, "hidden empty shell")}. Try the slice view to see inside.` : "Hydrogen's ground state: a round cloud, densest at the nucleus.")
+    : mode === "real" ? `A standing wave with ${plural(l, "angular node")}, where the electron is never found. The wave changes sign across each one.`
+    : m ? `The phase winds ${Math.abs(m) === 1 ? "once" : Math.abs(m) + " times"} around the axis, so probability flows in a steady circle while the cloud keeps its shape.`
+    : "With m = 0 there is no circulation, so the wave only changes sign from lobe to lobe.";
+  return {
+    name: nm ? n + markup(nm) : `${n}${letter} <small>m = ${signed(m)}${mode === "real" ? ", real" : ""}</small>`,
+    recipe: `ψ<sub>${n},${l},${signed(m)}</sub>`, about,
+    facts: [["Energy", `−${(13.605693 / (n * n)).toFixed(3)} eV`], ["Radial nodes", nodes], ["Angular nodes", l],
+      ["Mean radius", `${(0.5 * (3 * n * n - l * (l + 1))).toFixed(1)} a₀`], ["States in level", n * n]]
+  };
+}
+function updateInfo() {
+  const s = state.scene, d = describe(s), still = isStill(s);
+  $("orb-label").innerHTML = d.name; $("recipe").innerHTML = d.recipe; $("about").innerHTML = d.about;
+  $("facts").innerHTML = d.facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  $("chk-flow").disabled = !flowM(s);
+  $("transport").style.display = still ? "none" : "";
+  if (!still) $("clock").innerHTML = `<span id="clock-t"></span><small>${s.period && s.secs < 8 ? "simulated time" : "phase clock"}</small>`;
+  updateLegend();
+}
+function updateLegend() {
+  const still = isStill(state.scene), bar = $("legend-bar");
+  if (still) bar.style.background = `linear-gradient(90deg, ${css(pal[3])} 50%, ${css(pal[0])} 50%)`;
+  else bar.style.background = `linear-gradient(90deg, ${Array.from({ length: 25 }, (_, i) => css(palColor(pal, -Math.PI + TAU * i / 24))).join(",")})`;
+  $("legend-title").textContent = still ? "Colour: sign of ψ" : "Colour: phase of ψ";
+  $("legend-l").textContent = still ? "negative" : "−π"; $("legend-r").textContent = still ? "positive" : "+π";
+  document.documentElement.style.setProperty("--accent", css(pal[0]));
+}
+
+// palettes
+$("palettes").innerHTML = Object.keys(PALETTES).map(k =>
+  `<button data-v="${k}"><span style="background:conic-gradient(${[...PALETTES[k], PALETTES[k][0]].join(",")})"></span>${k === "Spectrum" ? "Prism" : k}</button>`).join("");
+$("palettes").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.palette = b.dataset.v; pal = palLin(state.palette);
+  press($("palettes"), x => x === b); updateLegend(); SCENES.forEach(drawThumb);
+});
+
+// gallery thumbnails: the same clouds, a few thousand points each, on small 2D canvases
+$("strip").innerHTML = GALLERY.map(([title, list]) => `<section><h2>${title}</h2><div>${list.map(s =>
+  `<button data-id="${s.id}"><canvas width="156" height="128"></canvas>${s.short}</button>`).join("")}</div></section>`).join("");
+$("strip").addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(SCENES.find(s => s.id === b.dataset.id)); });
+$("strip").addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $("strip").scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+const thumbs = new Map();
+function drawThumb(s) {
+  const c = thumbs.get(s); if (!c) return;
+  const W = 156, H = 128, acc = new Float32Array(W * H * 3), v = viewMatrix(0.5, s.tilt ?? (flowM(s) ? 0.6 : 0.3), 0);
+  const nE = c.energies.length;
+  for (let i = 0; i < c.count; i++) {
+    const x = c.pos[4 * i], y = c.pos[4 * i + 1], z = c.pos[4 * i + 2];
+    if (s.cut && -x * Math.sin(0.5) - y * Math.cos(0.5) > 0) continue;
+    const X = Math.round(W / 2 + 66 * (v[0] * x + v[4] * y)), Y = Math.round(H / 2 - 66 * (v[1] * x + v[5] * y + v[9] * z));
+    if (X < 2 || Y < 2 || X >= W - 2 || Y >= H - 2) continue;
+    let re = 0, im = 0;
+    for (let e = 0; e < nE; e++) { re += c.amp[16 * i + 2 * e]; im += c.amp[16 * i + 2 * e + 1]; }
+    const col = palColor(pal, Math.atan2(im, re)), w = (re * re + im * im) * 260 / (c.count * c.dens);
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+      const q = 3 * ((Y + a) * W + X + b), g = w * Math.exp(-(a * a + b * b) * 0.4);
+      acc[q] += col[0] * g; acc[q + 1] += col[1] * g; acc[q + 2] += col[2] * g;
     }
-    bar.style.background = `linear-gradient(90deg, ${stops.join(",")})`;
-    document.getElementById("legend-l").textContent = "-π";
-    document.getElementById("legend-r").textContent = "+π";
-  } else {
-    document.getElementById("legend-title").textContent = "Sign of ψ";
-    const p = POS_COL.map(v => (v * 255) | 0), q = NEG_COL.map(v => (v * 255) | 0);
-    bar.style.background = `linear-gradient(90deg, rgb(${q}) 0 50%, rgb(${p}) 50% 100%)`;
-    document.getElementById("legend-l").textContent = "ψ < 0";
-    document.getElementById("legend-r").textContent = "ψ > 0";
   }
+  const ctx = $("strip").querySelector(`[data-id="${s.id}"] canvas`).getContext("2d"), img = ctx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    const L = Math.max(acc[3 * i], acc[3 * i + 1], acc[3 * i + 2], 1e-6), m = (1 - Math.exp(-1.2 * L ** 0.85)) / L;
+    for (let k = 0; k < 3; k++) img.data[4 * i + k] = 255 * (acc[3 * i + k] * m) ** (1 / 2.2);
+    img.data[4 * i + 3] = 255 * Math.min(1, m * L * 1.6);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function makeThumbs(i = 0) {
+  if (i >= SCENES.length) return;
+  thumbs.set(SCENES[i], buildCloud(sceneTerms(SCENES[i]), 5000));
+  drawThumb(SCENES[i]);
+  setTimeout(makeThumbs, 0, i + 1);
 }
 
 // ---------- boot ----------
-fillL(); fillM();
-selN.value = state.n; selL.value = state.l; selM.value = state.m;
-regen();
+function fromHash() {
+  const h = decodeURIComponent(location.hash.slice(1)), s = SCENES.find(x => x.id === h);
+  if (s) return s;
+  const [n, l, m, mode] = h.split(",");
+  if (/^([1-9]|10)$/.test(n) && /^\d$/.test(l) && +l < +n && /^-?\d$/.test(m) && Math.abs(m) <= +l && /^(real|complex)$/.test(mode))
+    return { n: +n, l: +l, m: +m, mode };
+  return SCENES.find(x => x.id === "4f2");
+}
+press($("palettes"), b => b.dataset.v === state.palette);
+setCut(0); syncPlay();
+show(fromHash());
+addEventListener("hashchange", () => show(fromHash()));
 requestAnimationFrame(frame);
+setTimeout(makeThumbs, 100);
 </script>
 </body>
 </html>
