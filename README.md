@@ -11,6 +11,16 @@ Interactive 3D clouds of hydrogen's quantum states, from single orbitals to elec
 - **Sculptures**: icosahedral and cubic harmonics, a Stark "comet", an sp³ hybrid
 - **Molecules**: H₂⁺ bonding and antibonding, benzene ring current and π*
 
+## Radial distribution graph
+
+How far from the nucleus is the electron? The graph beside the cloud draws the theoretical curve over a histogram of the dots actually in the cloud, so the peaks, the nodes and the sampling can be checked against each other. Hover or drag across it to read values.
+
+- **Single orbitals**: the curve is r²R(r)²
+- **Superpositions around one nucleus**: the curve is r²|ψ|² integrated over all angles, which moves only when states with the same ℓ and m beat, as in *Breathing*
+- **Molecules**: no single r²R² applies, so only the dots are shown, by distance to the nearest nucleus
+
+The histogram always counts the whole cloud, including in the cutaway and slice views. On a phone, the Graph button opens it.
+
 ## How it works
 
 - Radial part Rₙₗ(r) from generalized Laguerre polynomials, angular part Yₗₘ(θ, φ) from associated Legendre functions
@@ -23,7 +33,7 @@ The molecules are LCAO approximations built from atomic orbitals. Everything els
 
 ## Controls
 
-Drag to rotate, scroll or pinch to zoom, ← → to change cloud, space to pause time, H to hide the interface. The panel has cutaway and slice views, four palettes, and point count, softness, brightness, glow and speed. The URL hash links to the current cloud.
+Drag to rotate, scroll or pinch to zoom, ← → to change cloud, space to pause time, G to show or hide the radial distribution graph, H to hide the interface. The panel has cutaway and slice views, four palettes, and point count, softness, brightness, glow and speed. The URL hash links to the current cloud.
 
 ## Run
 
