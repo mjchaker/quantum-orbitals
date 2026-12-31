@@ -36,6 +36,18 @@
   #legend .bar { height: 8px; border-radius: 4px; margin: 5px 0 4px; }
   #legend .ends { display: flex; justify-content: space-between; }
 
+  /* radial distribution */
+  #graph { display: none; position: absolute; left: 28px; bottom: 150px; width: min(310px, 30vw); font-size: 12px; color: var(--muted); }
+  body.graph #graph { display: block; }
+  #graph h2 { font-size: 13px; font-weight: 600; color: var(--text); }
+  #graph ul { display: flex; flex-wrap: wrap; gap: 0 14px; list-style: none; }
+  #graph li { display: flex; align-items: center; gap: 6px; }
+  #graph li::before { content: ""; width: 12px; height: 9px; border-radius: 2px; background: #626b87; }
+  #graph li#key-theory::before { height: 2px; background: var(--accent); }
+  #graph canvas { display: block; width: 100%; height: 120px; margin: 4px 0 2px; touch-action: none; cursor: crosshair; }
+  #graph p { font-variant-numeric: tabular-nums; min-height: 18px; }
+  #info.tight #facts, #info.tighter #about { display: none; }
+
   /* controls */
   #panel { position: absolute; top: 20px; right: 20px; width: 270px; max-height: calc(100% - 160px); overflow-y: auto;
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
@@ -69,6 +81,8 @@
   #clock { font-size: 20px; font-variant-numeric: tabular-nums; }
   #clock small { font-size: 13px; color: var(--muted); display: block; }
 
+  body.graph #transport { left: calc(44px + min(310px, 30vw)); }
+
   /* gallery */
   #strip { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 26px; overflow-x: auto; padding: 14px 28px calc(14px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(transparent, rgba(5,6,10,0.85) 40%); scrollbar-width: thin; scrollbar-color: #333a4d transparent; }
@@ -82,7 +96,7 @@
   #strip [aria-pressed=true] { color: var(--text); }
   #strip [aria-pressed=true] canvas { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
-  #toggle { display: none; }
+  #toggle, #graph-toggle { display: none; }
   @media (max-width: 860px) {
     #info { top: 16px; left: 16px; width: calc(100% - 128px); }
     #info h1 { font-size: 32px; }
@@ -90,12 +104,19 @@
     #about { font-size: 13px; line-height: 1.4; margin-top: 4px; }
     #facts { display: none; }
     #legend { margin-top: 8px; width: 150px; }
-    #toggle { display: block; position: absolute; top: 14px; right: 14px; z-index: 2; height: 44px; padding: 0 14px; border-radius: 22px; background: #1b1e2a; border: 1px solid var(--line); cursor: pointer; }
+    #toggle, #graph-toggle { display: block; position: absolute; top: 14px; right: 14px; z-index: 2; height: 44px; padding: 0 14px; border-radius: 22px; background: #1b1e2a; border: 1px solid var(--line); cursor: pointer; }
+    #graph-toggle { top: 66px; z-index: 1; }
+    #graph-toggle[aria-pressed=true] { border-color: var(--accent); }
     #panel { display: none; top: 68px; right: 12px; background: rgba(13,15,23,0.94); max-height: calc(100% - 220px); }
     #panel.open { display: block; z-index: 2; }
     #strip { padding-left: 16px; }
-    #transport { left: 16px; bottom: 142px; }
+    #transport, body.graph #transport { left: 16px; bottom: 142px; }
+    #graph { left: 16px; width: calc(100% - 32px); bottom: 142px; }
+    #graph canvas { height: 92px; }
   }
+  /* phone held upright: the clock sits on top of the graph; held sideways: the graph goes to the right */
+  @media (max-width: 860px) and (min-height: 501px) { body.graph #transport { bottom: calc(150px + var(--graph-h, 0px)); } }
+  @media (max-width: 860px) and (max-height: 500px) { #graph { left: auto; right: 16px; width: 38%; } body.graph #info { width: calc(62% - 48px); } }
   @media (max-height: 640px) and (min-width: 861px) { #facts { display: none; } }
 </style>
 </head>
@@ -114,6 +135,14 @@
   </div>
 </div>
 
+<div id="graph" class="ui">
+  <h2>Radial distribution</h2>
+  <ul><li id="key-theory"></li><li>dots in the cloud</li></ul>
+  <canvas id="graph-plot" role="img"></canvas>
+  <p id="graph-note"></p>
+</div>
+
+<button id="graph-toggle" class="ui" aria-controls="graph">Graph</button>
 <button id="toggle" class="ui" aria-expanded="false" aria-controls="panel">Controls</button>
 <div id="panel" class="ui">
   <section>
@@ -139,6 +168,7 @@
       <label class="chk"><input type="checkbox" id="chk-spin" checked> Auto-rotate</label>
       <label class="chk" title="Move points along the quantum probability current. Only complex orbitals with m &ne; 0 have one."><input type="checkbox" id="chk-flow" checked> Probability current</label>
       <label class="chk"><input type="checkbox" id="chk-axes" checked> Nuclei and z-axis</label>
+      <label class="chk" title="How far from the nucleus the electron is found: theory against the dots actually drawn"><input type="checkbox" id="chk-graph"> Radial distribution graph</label>
     </div>
   </section>
   <section>
@@ -150,7 +180,7 @@
     <label class="ctl">Glow<input type="range" id="rng-glow" min="0" max="2" step="0.1" value="0.8"><output></output></label>
     <label class="ctl">Speed<input type="range" id="rng-speed" min="0.1" max="3" step="0.1" value="1"><output></output></label>
   </section>
-  <p style="margin-top:12px;font-size:13px;color:var(--muted)">Drag to rotate, scroll or pinch to zoom. &larr; &rarr; change cloud, space pauses, H hides everything but the cloud.</p>
+  <p style="margin-top:12px;font-size:13px;color:var(--muted)">Drag to rotate, scroll or pinch to zoom. &larr; &rarr; change cloud, space pauses, G shows the radial graph, H hides everything but the cloud.</p>
 </div>
 
 <div id="transport" class="ui">
@@ -503,6 +533,93 @@ function palColor(stops, phase) {       // same interpolation as the shader
 const css = lin => `rgb(${lin.map(v => Math.round(255 * v ** (1 / 2.2))).join(",")})`;
 
 /* ================================================================
+   Radial distribution: the chance per bohr of finding the electron at distance r.
+   Integrating |psi|^2 over all angles leaves only products of components with the
+   same l and m, so around one nucleus
+       P(r,t) = SUM_lm | SUM_n c_nlm e^(-i E_n t) r R_nl(r) |^2,
+   which is r^2 R^2 for a single orbital. Molecules have no such form: their dots
+   are binned by distance to the nearest nucleus and no curve is drawn.
+   ================================================================ */
+const BINS = 60, CURVE = 480;
+
+// Both the curve and the binned dots are SUM_ef D_ef u_e u_f*, u_e = e^(-i E_e t), so D is
+// tabulated once per cloud and either can then be evaluated at any instant at little cost.
+function pairTable(nE, size) {
+  const pairs = [];
+  for (let e = 0; e < nE; e++) for (let f = e; f < nE; f++) pairs.push({ e, f, re: new Float64Array(size), im: new Float64Array(size) });
+  return pairs;
+}
+function addPairs(pairs, i, a, o) {   // a[o...]: (re, im) amplitude for each energy
+  for (const { e, f, re, im } of pairs) {
+    const ar = a[o + 2 * e], ai = a[o + 2 * e + 1], br = a[o + 2 * f], bi = a[o + 2 * f + 1], k = e === f ? 1 : 2;
+    re[i] += k * (ar * br + ai * bi); im[i] += k * (ai * br - ar * bi);
+  }
+}
+function evalPairs(pairs, u) {
+  const out = new Float64Array(pairs[0].re.length);
+  for (const { e, f, re, im } of pairs) {
+    const c = u[2 * e] * u[2 * f] + u[2 * e + 1] * u[2 * f + 1], s = u[2 * e + 1] * u[2 * f] - u[2 * e] * u[2 * f + 1];
+    for (let i = 0; i < out.length; i++) out[i] += re[i] * c - im[i] * s;
+  }
+  return out;
+}
+
+function radialTheory(terms, energies) {
+  const { at, Z } = terms[0];
+  if (terms.some(t => t.Z !== Z || t.at.some((v, i) => v !== at[i]))) return null;
+  const groups = new Map();
+  for (const t of terms) {
+    const key = [t.l, t.m, t.real && t.m !== 0].join();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ ...t, R: radialTable(t.n, t.l), e: energies.indexOf(t.E) });
+  }
+  const pTot = terms.reduce((s, t) => s + t.re * t.re + t.im * t.im, 0), a = new Float64Array(2 * energies.length);
+  const tabulate = (end, size) => {
+    const pairs = pairTable(energies.length, size);
+    for (let i = 0; i < size; i++) for (const g of groups.values()) {
+      const r = end * i / (size - 1);
+      a.fill(0);
+      for (const t of g) {
+        const v = r * Z ** 1.5 * lookup(t.R.f, r * Z * t.R.k) / Math.sqrt(pTot);
+        a[2 * t.e] += v * t.re; a[2 * t.e + 1] += v * t.im;
+      }
+      addPairs(pairs, i, a, 0);
+    }
+    return pairs;
+  };
+  // show the radius that holds 99.5% of the time-averaged distribution
+  const far = Math.max(...[...groups.values()].flat().map(t => (NR - 1) / t.R.k / Z));
+  const wide = tabulate(far, NR), mean = new Float64Array(NR);
+  for (const p of wide) if (p.e === p.f) p.re.forEach((v, i) => { mean[i] += v; });
+  const all = mean.reduce((s, v) => s + v);
+  let i = 0;
+  for (let acc = 0; i < NR - 1 && acc < 0.995 * all; i++) acc += mean[i];
+  const rMax = far * i / (NR - 1), pairs = tabulate(rMax, CURVE);
+  let top = 0;
+  for (let j = 0; j < CURVE; j++) top = Math.max(top, pairs.reduce((s, p) => s + (p.e === p.f ? p.re[j] : Math.hypot(p.re[j], p.im[j])), 0));
+  return { pairs, rMax, top, moves: pairs.some(p => p.e !== p.f && p.re.some((v, j) => Math.hypot(v, p.im[j]) > 1e-6 * top)) };
+}
+
+function radialData(c, s) {
+  const terms = sceneTerms(s), theory = radialTheory(terms, c.energies);
+  const centres = theory ? [terms[0].at] : s.nuclei, rs = new Float64Array(c.count);
+  for (let i = 0; i < c.count; i++) {
+    let best = Infinity;
+    for (const q of centres) best = Math.min(best, Math.hypot(c.pos[4 * i] * c.fitR - q[0], c.pos[4 * i + 1] * c.fitR - q[1], c.pos[4 * i + 2] * c.fitR - q[2]));
+    rs[i] = best;
+  }
+  const rMax = theory ? theory.rMax : rs.slice().sort()[(c.count * 0.995) | 0];
+  const bins = pairTable(c.energies.length, BINS + 1);     // the last bin collects everything beyond rMax
+  for (let i = 0; i < c.count; i++) addPairs(bins, Math.min(BINS, rs[i] / rMax * BINS | 0), c.amp, 2 * MAX_E * i);
+  return { theory, bins, rMax, top: theory ? theory.top : 0, count: c.count };
+}
+// both densities (per bohr) at the instant described by the phases u
+function radialNow(d, u) {
+  const dots = evalPairs(d.bins, u), k = BINS / d.rMax / dots.reduce((s, v) => s + v);
+  return { dots: dots.map(v => v * k).subarray(0, BINS), curve: d.theory && evalPairs(d.theory.pairs, u) };
+}
+
+/* ================================================================
    WebGL2 renderer: additive points -> HDR buffer -> bloom -> tone map
    ================================================================ */
 const $ = id => document.getElementById(id);
@@ -694,7 +811,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const state = {
   scene: null, n: 3, l: 2, m: 1, mode: "complex", palette: "Spectrum",
   points: 140000, size: 1, bright: 1, glow: 0.8, speed: 1,
-  cut: 0, spin: !calm, flow: true, axes: true, playing: !calm,
+  graph: innerWidth > 860, cut: 0, spin: !calm, flow: true, axes: true, playing: !calm,
   yaw: 0.5, tilt: 0.3, zoom: 1, t: 0
 };
 let cloud = null, morph = 1, pal = palLin("Spectrum"), marks = 0, wall = 0;
@@ -748,6 +865,8 @@ function regen(keepTime) {
   cloud = buildCloud(sceneTerms(s), state.points);
   cloud.scene = s; cloud.prev = prev;
   if (!keepTime) state.t = 0;
+  radial = null;
+  if (state.graph) drawGraph();
   morph = calm || keepTime ? 1 : 0;
   upload(bufPos, cloud.pos); upload(bufPrev, prev); upload(bufAmp, cloud.amp);
   const nuclei = s.nuclei || [[0, 0, 0]];
@@ -760,10 +879,20 @@ let free = { x: 0, y: 0, s: 1 };
 function layout() {
   const W = innerWidth, H = innerHeight, clean = document.body.classList.contains("clean"), wide = W > 860;
   let l = 0, r = 0, t = 0, b = 0;
+  // on a short window the graph takes the place of the facts, then of the description
+  const info = $("info"), graph = $("graph"), gh = state.graph ? graph.offsetHeight : 0;
+  info.classList.remove("tight", "tighter");
+  if (gh && wide) for (const c of ["tight", "tighter"])
+    if (info.getBoundingClientRect().bottom + 10 > graph.getBoundingClientRect().top) info.classList.add(c);
+  document.body.style.setProperty("--graph-h", gh + "px");
   if (!clean) {
     b = $("strip").offsetHeight;
     if (wide) { r = 290; l = Math.min(200, W * 0.13); }
-    else t = Math.min($("info").offsetHeight, H * 0.35);
+    else {
+      t = Math.min(info.offsetHeight, H * 0.35);
+      if (gh && H > 500) b += gh + 10;
+      else if (gh) r = graph.offsetWidth + 16;
+    }
   }
   free = { x: (l - r) / W, y: (b - t) / H, s: Math.min(W - l - r, H - t - b) / H };
 }
@@ -835,7 +964,73 @@ function frame(now) {
     const fs = state.t * 0.0241888;
     $("clock-t").textContent = fs.toFixed(fs < 10 ? 3 : fs < 100 ? 2 : 0) + " fs";
   }
+  // the dots' weights change only when several energies beat; 20 redraws a second are plenty
+  if (state.graph && cloud.energies.length > 1 && state.t !== graphT && now - graphDrawn > 50) { graphDrawn = now; drawGraph(); }
   requestAnimationFrame(frame);
+}
+
+// ---------- radial distribution graph ----------
+let radial = null, graphT = -1, graphDrawn = 0, probe = null;   // probe: pointer position across the plot, 0 to 1
+const sig = v => v < 0.0005 ? "0" : v.toFixed(v < 0.1 ? 4 : 3);
+function drawGraph() {
+  const s = state.scene, el = $("graph-plot"), W = el.clientWidth, H = el.clientHeight;
+  if (!W) return;
+  const d = radial || (radial = radialData(cloud, s));
+  graphT = state.t;
+  setPhases(cloud, s, state.t);
+  const { dots, curve } = radialNow(d, phases), base = H - 32;
+  d.top = Math.max(d.top, ...dots);              // only ever grows, so the scale holds still while a state beats
+  const dpr = Math.min(devicePixelRatio || 1, 3), g = el.getContext("2d"), style = getComputedStyle(document.documentElement);
+  const X = r => r / d.rMax * W, Y = v => base - v / d.top * (base - 4), muted = style.getPropertyValue("--muted");
+  el.width = Math.round(W * dpr); el.height = Math.round(H * dpr);
+  g.scale(dpr, dpr);
+
+  g.fillStyle = "#626b87";
+  dots.forEach((v, i) => g.fillRect(i * W / BINS, Y(v), W / BINS - 1, base - Y(v)));
+  g.fillStyle = "rgba(200,210,240,0.3)"; g.fillRect(0, base, W, 1);
+  if (curve) {
+    g.beginPath();
+    curve.forEach((v, i) => g.lineTo(i / (CURVE - 1) * W, Y(v)));
+    g.lineJoin = "round";
+    g.strokeStyle = "rgba(5,6,10,0.75)"; g.lineWidth = 3.5; g.stroke();
+    g.strokeStyle = style.getPropertyValue("--accent"); g.lineWidth = 2; g.stroke();
+  }
+
+  g.font = "12px " + getComputedStyle(document.body).fontFamily; g.fillStyle = muted; g.textBaseline = "top";
+  const raw = d.rMax / 5, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find(k => k * mag >= raw) * mag;
+  for (let r = 0; r <= d.rMax; r += step) {
+    const label = String(+r.toPrecision(3)), half = g.measureText(label).width / 2;
+    g.fillRect(Math.min(W - 1, X(r)), base, 1, 4);
+    g.textAlign = "center"; g.fillText(label, Math.max(half, Math.min(W - half, X(r))), base + 5);
+  }
+  g.textAlign = "center"; g.fillText(curve ? "distance from the nucleus (a₀)" : "distance to the nearest nucleus (a₀)", W / 2, base + 19);
+
+  const n = d.count / 1000 + "k dots";
+  let note = "Several nuclei, so no single r²R² curve applies";
+  if (curve && d.theory.moves) note = `Swells and shrinks as the states beat · ${n}`;
+  else if (curve) {
+    let i = 1;                                    // refine the highest sample with a parabola
+    for (let j = 1; j < CURVE - 1; j++) if (curve[j] > curve[i]) i = j;
+    const a = curve[i - 1], b = curve[i], c = curve[i + 1], peak = (i + 0.5 * (a - c) / (a - 2 * b + c)) * d.rMax / (CURVE - 1);
+    note = `Most likely distance ${peak.toFixed(peak < 10 ? 2 : 1)} a₀ · ${n}`;
+  }
+  el.setAttribute("aria-label", `Radial distribution, 0 to ${d.rMax.toFixed(1)} bohr radii. ${note}`);
+  if (probe !== null) {
+    const bin = Math.min(BINS - 1, probe * BINS | 0), r = (bin + 0.5) * d.rMax / BINS;
+    g.fillStyle = "rgba(236,239,247,0.6)"; g.fillRect(X(r) - 0.5, 0, 1, base);
+    note = `r = ${r.toFixed(d.rMax < 20 ? 2 : 1)} a₀: ` + (curve ? `theory ${sig(curve[Math.round((bin + 0.5) / BINS * (CURVE - 1))])}, ` : "") + `dots ${sig(dots[bin])} per a₀`;
+  }
+  $("graph-note").textContent = note;
+  const key = $("key-theory");
+  key.style.display = curve ? "" : "none";
+  key.innerHTML = s.terms ? "theory, r²|ψ|² over all angles" : "theory, r²R(r)²";
+}
+function setGraph(on) {
+  state.graph = on;
+  document.body.classList.toggle("graph", on);
+  $("chk-graph").checked = on; $("graph-toggle").setAttribute("aria-pressed", on);
+  if (on && cloud) drawGraph();
+  layout();
 }
 
 // ---------- pointer, wheel, keyboard ----------
@@ -871,8 +1066,9 @@ addEventListener("keydown", e => {
     show(SCENES[i < 0 ? 0 : (i + d + SCENES.length) % SCENES.length]);
   } else if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); togglePlay(); }
   else if (e.key === "h" || e.key === "H") { document.body.classList.toggle("clean"); layout(); }
+  else if (e.key === "g" || e.key === "G") setGraph(!state.graph);
 });
-addEventListener("resize", layout);
+addEventListener("resize", () => { layout(); if (state.graph) drawGraph(); });
 
 /* ================================================================
    UI wiring
@@ -930,6 +1126,13 @@ for (const k of ["size", "bright", "glow", "speed"]) bind("rng-" + k, k, v => v.
 $("chk-spin").checked = state.spin;
 for (const k of ["spin", "flow", "axes"]) $("chk-" + k).addEventListener("change", e => { state[k] = e.target.checked; });
 
+$("chk-graph").addEventListener("change", e => setGraph(e.target.checked));
+$("graph-toggle").addEventListener("click", () => setGraph(!state.graph));
+for (const ev of ["pointerdown", "pointermove"]) $("graph-plot").addEventListener(ev, e => {
+  probe = Math.max(0, Math.min(1, e.offsetX / $("graph-plot").clientWidth)); drawGraph();
+});
+for (const ev of ["pointerleave", "pointercancel"]) $("graph-plot").addEventListener(ev, () => { probe = null; drawGraph(); });
+
 const ICON = { true: '<svg viewBox="0 0 16 16"><path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/></svg>', false: '<svg viewBox="0 0 16 16"><path d="M4 1.5v13L14 8z"/></svg>' };
 function syncPlay() { $("play").innerHTML = ICON[state.playing]; $("play").setAttribute("aria-label", state.playing ? "Pause time" : "Play time"); }
 function togglePlay() { state.playing = !state.playing; syncPlay(); }
@@ -971,6 +1174,7 @@ function updateLegend() {
   $("legend-title").textContent = still ? "Colour: sign of ψ" : "Colour: phase of ψ";
   $("legend-l").textContent = still ? "negative" : "−π"; $("legend-r").textContent = still ? "positive" : "+π";
   document.documentElement.style.setProperty("--accent", css(pal[0]));
+  if (state.graph) drawGraph();
 }
 
 // palettes
@@ -1030,7 +1234,7 @@ function fromHash() {
   return SCENES.find(x => x.id === "4f2");
 }
 press($("palettes"), b => b.dataset.v === state.palette);
-setCut(0); syncPlay();
+setCut(0); syncPlay(); setGraph(state.graph);
 show(fromHash());
 addEventListener("hashchange", () => show(fromHash()));
 requestAnimationFrame(frame);
